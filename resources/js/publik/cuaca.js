@@ -85,6 +85,7 @@ $$('#locs .loc').forEach((b) => {
 
 renderWilayah(0);
 renderPasangSurut();
+renderKalenderBulan();
 mountReveal();
 
 function smoothSvgPath(pts) {
@@ -228,4 +229,98 @@ function renderPasangSurut() {
     }
 
     pilihJam(currentIdx);
+}
+
+function renderKalenderBulan() {
+    const grid = $('#rob-cal-bulan');
+    const detail = $('#rob-day-pick');
+    const harian = Array.isArray(MARITIM.harian) ? MARITIM.harian : [];
+    const kalHari = Array.isArray(MARITIM.kalender_bulan?.hari) ? MARITIM.kalender_bulan.hari : [];
+    if (!grid || !detail) return;
+
+    const harianMap = Object.fromEntries(harian.map((h) => [h.tanggal, h]));
+    const kalMap = Object.fromEntries(kalHari.map((k) => [k.tanggal, k]));
+    const fmt = (n, dec = 2) => (n === null || n === undefined ? '-' : Number(n).toFixed(dec).replace('.', ','));
+
+    const tglAwal = harian[0]?.tanggal || null;
+    const tglAkhir = harian.length ? harian[harian.length - 1].tanggal : null;
+    const rentangLabel = harian.length
+        ? `${harian[0].hari_label} s.d. ${harian[harian.length - 1].hari_label}`
+        : '4 hari ke depan';
+
+    const pilihTanggal = (tgl) => {
+        if (!tgl) return;
+        $$('#rob-cal-bulan .cd[data-tgl], #kalender-4hari .cd-extra[data-tgl]').forEach((btn) => {
+            const aktif = btn.dataset.tgl === tgl;
+            btn.classList.toggle('sel', aktif);
+            btn.setAttribute('aria-selected', aktif ? 'true' : 'false');
+        });
+
+        const h = harianMap[tgl];
+        if (h) {
+            const st = h.rob_status || 'aman';
+            detail.className = `pick s-${esc(st)}`;
+
+            const areaPekalongan = Array.isArray(h.rob_pekalongan_area) ? h.rob_pekalongan_area : [];
+            const areaJateng = Array.isArray(h.rob_jateng_area) ? h.rob_jateng_area : [];
+
+            let catatanRob = 'Tidak ada wilayah pesisir Jawa Tengah tercantum dalam peringatan dini rob BMKG pada tanggal ini.';
+            if (areaPekalongan.length) {
+                catatanRob = `Tercantum di BMKG pada tanggal ini: ${areaPekalongan.map(esc).join(', ')}.`;
+            } else if (areaJateng.length) {
+                catatanRob = `Pekalongan tidak tercantum pada tanggal ini. Wilayah Jateng tercantum: ${areaJateng.slice(0, 5).map(esc).join(', ')}.`;
+            }
+
+            const arusArah = h.arus_arah ? ` ke ${esc(h.arus_arah)}` : '';
+            detail.innerHTML = `
+                <div class="d">${esc((h.hari_label || tgl).toUpperCase())} &middot; ${esc((h.resolusi_label || 'BMKG MARITIM').toUpperCase())}</div>
+                <div class="p">${fmt(h.pasang_tertinggi_m)} m</div>
+                <div class="small" style="margin-top:4px;opacity:.85">
+                    pasang tertinggi &middot; pukul ${esc(h.jam_pasang_tertinggi || '-')} WIB
+                </div>
+                <div class="ch"><span>${esc(h.rob_label || 'BMKG Maritim')}</span></div>
+                <div class="small" style="margin-top:14px;line-height:1.6">
+                    <div>Surut terendah: <strong>${fmt(h.pasang_terendah_m)} m</strong> (${esc(h.jam_pasang_terendah || '-')} WIB)</div>
+                    <div>Gelombang maks: <strong>${fmt(h.gelombang_maks_m, 1)} m</strong> (${esc(h.kategori_gelombang || '-')})</div>
+                    <div>Arus maks: <strong>${fmt(h.arus_maks_ms)} m/dt</strong>${arusArah}</div>
+                </div>
+                <p class="xs muted" style="margin-top:12px;line-height:1.55">${catatanRob}</p>
+            `;
+            return;
+        }
+
+        const metaKal = kalMap[tgl];
+        const judulTgl = (metaKal?.tanggal_panjang || tgl).toUpperCase();
+        const isMasaLalu = tglAwal && tgl < tglAwal;
+
+        detail.className = 'pick s-kosong';
+        detail.innerHTML = `
+            <div class="d">${esc(judulTgl)}</div>
+            <div class="p" style="font-size:32px;line-height:1.15;margin-top:12px">Data belum tersedia</div>
+            <div class="small muted" style="margin-top:6px">
+                Di luar jangkauan prakiraan 4 hari BMKG Maritim
+            </div>
+            <div class="ch"><span>Maksimal 4 hari dari pembaruan</span></div>
+            <p class="xs muted" style="margin-top:14px;line-height:1.6">
+                ${isMasaLalu
+                    ? `Tanggal ini sudah berlalu sebelum jendela prakiraan aktif (${esc(rentangLabel)}). Arsip historis pasang surut harian tidak tersedia pada endpoint real-time BMKG.`
+                    : `BMKG Maritim (PPN Pekalongan) hanya merilis prakiraan resmi hingga <strong>4 hari ke depan</strong> (${esc(rentangLabel)}). Data untuk tanggal ini akan otomatis tampil saat tanggal berjalan sudah masuk rentang 4 hari.`
+                }
+            </p>
+            ${tglAwal ? `<button type="button" id="btn-kembali-4hari" class="btn btn-g btn-sm" style="margin-top:14px">Lihat tanggal tersedia (${esc(harian[0].hari_label)})</button>` : ''}
+        `;
+
+        const backBtn = $('#btn-kembali-4hari');
+        if (backBtn && tglAwal) {
+            backBtn.onclick = () => pilihTanggal(tglAwal);
+        }
+    };
+
+    $$('#rob-cal-bulan .cd[data-tgl], #kalender-4hari .cd-extra[data-tgl]').forEach((btn) => {
+        btn.onclick = () => pilihTanggal(btn.dataset.tgl);
+    });
+
+    if (tglAwal) {
+        pilihTanggal(tglAwal);
+    }
 }

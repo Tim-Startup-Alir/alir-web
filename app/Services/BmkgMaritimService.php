@@ -10,13 +10,18 @@ use Throwable;
 
 class BmkgMaritimService
 {
-    public const CACHE_KEY = 'alir.bmkg.maritim.ringkasan.v2';
+    public const CACHE_KEY = 'alir.bmkg.maritim.ringkasan.v3';
 
-    public const CACHE_CADANGAN_KEY = 'alir.bmkg.maritim.cadangan.v2';
+    public const CACHE_CADANGAN_KEY = 'alir.bmkg.maritim.cadangan.v3';
 
     private const NAMA_BULAN = [
         1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr', 5 => 'Mei', 6 => 'Jun',
         7 => 'Jul', 8 => 'Agu', 9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+    ];
+
+    private const NAMA_BULAN_PANJANG = [
+        1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
+        7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
     ];
 
     private const NAMA_HARI = [
@@ -37,6 +42,7 @@ class BmkgMaritimService
             if (! empty($cached['per_jam_24']) && is_array($cached['per_jam_24'])) {
                 $cached['saat_ini'] = $this->pilihTitikSaatIni($cached['per_jam_24']);
             }
+            $cached['kalender_bulan'] = $this->kalenderBulan();
 
             return $cached;
         }
@@ -82,6 +88,8 @@ class BmkgMaritimService
                 ? $cadanganSebelumnya['peringatan_rob']
                 : $this->uraiPeringatanRob(null));
 
+        $pelabuhanData['harian'] = $this->lengkapiStatusRobHarian($pelabuhanData['harian'] ?? [], $peringatanRob);
+
         $hasil = array_merge($pelabuhanData, [
             'ok' => true,
             'tersedia' => true,
@@ -91,6 +99,7 @@ class BmkgMaritimService
             'rob_url' => $robUrl,
             'diambil_pada' => Carbon::now('Asia/Jakarta')->toIso8601String(),
             'peringatan_rob' => $peringatanRob,
+            'kalender_bulan' => $this->kalenderBulan(),
         ]);
 
         Cache::put(self::CACHE_KEY, $hasil, now()->addMinutes($cacheMenit));
@@ -155,13 +164,21 @@ class BmkgMaritimService
             return null;
         }
 
-        $semuaEntri = $perJam24;
-        foreach (['forecast_day2', 'forecast_day3', 'forecast_day4'] as $kunciHari) {
+        $semuaByIso = [];
+        foreach ($perJam24 as $item) {
+            $semuaByIso[$item['waktu_iso']] = $item;
+        }
+        foreach (['forecast_day2-4', 'forecast_day2', 'forecast_day3', 'forecast_day4'] as $kunciHari) {
             $hariRaw = $json[$kunciHari] ?? null;
-            if (is_array($hariRaw) && $hariRaw !== []) {
-                $semuaEntri = array_merge($semuaEntri, $this->petakanDaftarPrakiraan($hariRaw));
+            if (! is_array($hariRaw) || $hariRaw === []) {
+                continue;
+            }
+            foreach ($this->petakanDaftarPrakiraan($hariRaw) as $item) {
+                $semuaByIso[$item['waktu_iso']] ??= $item;
             }
         }
+        $semuaEntri = array_values($semuaByIso);
+        usort($semuaEntri, fn (array $a, array $b) => strcmp($a['waktu_iso'], $b['waktu_iso']));
 
         $pasangTertinggi = $this->cariEkstremPasang($perJam24, true);
         $pasangTerendah = $this->cariEkstremPasang($perJam24, false);
@@ -421,8 +438,13 @@ class BmkgMaritimService
         foreach (array_slice($grup, 0, 4, true) as $tanggal => $items) {
             $tertinggi = $this->cariEkstremPasang($items, true);
             $terendah = $this->cariEkstremPasang($items, false);
+            $dt = Carbon::parse($tanggal, 'Asia/Jakarta');
+            $hariLengkap = self::NAMA_HARI[$dt->dayOfWeek] ?? $dt->format('D');
             $ringkasan[] = [
                 'tanggal' => $tanggal,
+                'tanggal_angka' => $dt->day,
+                'bulan_singkat' => self::NAMA_BULAN[$dt->month] ?? $dt->format('M'),
+                'hari_singkat' => mb_substr($hariLengkap, 0, 3),
                 'hari_label' => $items[0]['hari_label'] ?? $tanggal,
                 'pasang_tertinggi_m' => $tertinggi['pasang_m'],
                 'jam_pasang_tertinggi' => $tertinggi['jam_label'],
@@ -430,11 +452,91 @@ class BmkgMaritimService
                 'jam_pasang_terendah' => $terendah['jam_label'],
                 'gelombang_maks_m' => $this->cariMaksKolom($items, 'tinggi_gelombang_m'),
                 'arus_maks_ms' => $this->cariMaksKolom($items, 'arus_ms'),
+                'arus_arah' => $items[0]['arus_arah'] ?? null,
                 'kategori_gelombang' => $items[0]['kategori_gelombang'] ?? null,
+                'jumlah_titik' => count($items),
+                'resolusi_label' => count($items) >= 12 ? 'Per jam' : 'Per 3 jam',
             ];
         }
 
         return $ringkasan;
+    }
+
+    /**
+     * Memetakan status peringatan dini banjir pesisir resmi BMKG ke masing-masing tanggal pada horizon 4 hari.
+     */
+    private function lengkapiStatusRobHarian(array $harian, array $peringatanRob): array
+    {
+        $robTersedia = (bool) ($peringatanRob['tersedia'] ?? false);
+        $daftarPekalongan = $peringatanRob['daftar_pekalongan'] ?? [];
+        $daftarJateng = $peringatanRob['daftar_jateng'] ?? [];
+
+        return array_map(function (array $hari) use ($robTersedia, $daftarPekalongan, $daftarJateng): array {
+            $tanggal = (string) ($hari['tanggal'] ?? '');
+            $areaPekalongan = array_values(array_map(
+                fn (array $a) => $a['label'],
+                array_filter($daftarPekalongan, fn (array $a) => in_array($tanggal, $a['tanggal'] ?? [], true))
+            ));
+            $areaJateng = array_values(array_map(
+                fn (array $a) => $a['label'],
+                array_filter($daftarJateng, fn (array $a) => in_array($tanggal, $a['tanggal'] ?? [], true))
+            ));
+
+            if ($areaPekalongan !== []) {
+                $status = 'pekalongan';
+                $label = 'Peringatan Rob Pekalongan';
+            } elseif ($areaJateng !== []) {
+                $status = 'jateng';
+                $label = 'Pantauan Rob Jateng';
+            } elseif ($robTersedia) {
+                $status = 'aman';
+                $label = 'Pekalongan Tidak Tercantum';
+            } else {
+                $status = 'tidak_tersedia';
+                $label = 'Info Rob Belum Tersedia';
+            }
+
+            return array_merge($hari, [
+                'rob_status' => $status,
+                'rob_label' => $label,
+                'rob_pekalongan_area' => $areaPekalongan,
+                'rob_jateng_area' => $areaJateng,
+            ]);
+        }, $harian);
+    }
+
+    /**
+     * Menyusun struktur kalender bulan berjalan (30/31 hari) untuk dipadukan dengan horizon 4 hari BMKG.
+     */
+    public function kalenderBulan(?Carbon $sekarang = null): array
+    {
+        $now = ($sekarang ?? Carbon::now('Asia/Jakarta'))->copy()->setTimezone('Asia/Jakarta');
+        $awalBulan = $now->copy()->startOfMonth();
+        $bulanNama = self::NAMA_BULAN_PANJANG[$now->month] ?? $now->format('F');
+        $hariList = [];
+
+        for ($d = 1; $d <= $awalBulan->daysInMonth; $d++) {
+            $dt = $awalBulan->copy()->day($d);
+            $hariNama = self::NAMA_HARI[$dt->dayOfWeek] ?? $dt->format('D');
+            $bulanSingkat = self::NAMA_BULAN[$dt->month] ?? $dt->format('M');
+            $hariList[] = [
+                'tanggal' => $dt->toDateString(),
+                'hari_angka' => $d,
+                'hari_label' => "{$hariNama}, {$d} {$bulanSingkat}",
+                'tanggal_panjang' => "{$hariNama}, {$d} {$bulanNama} {$dt->year}",
+                'is_hari_ini' => $dt->isSameDay($now),
+            ];
+        }
+
+        return [
+            'tahun' => $now->year,
+            'bulan' => $now->month,
+            'label_bulan' => "{$bulanNama} {$now->year}",
+            'jumlah_hari' => $awalBulan->daysInMonth,
+            'offset_awal' => $awalBulan->dayOfWeekIso - 1,
+            'hari_ini' => $now->toDateString(),
+            'hari' => $hariList,
+        ];
     }
 
     private function pakaiCadanganAtauKosong(): array
@@ -444,6 +546,7 @@ class BmkgMaritimService
             return array_merge($cadangan, [
                 'ok' => false,
                 'cadangan' => true,
+                'kalender_bulan' => $this->kalenderBulan(),
             ]);
         }
 
@@ -472,6 +575,7 @@ class BmkgMaritimService
             'per_jam_24' => [],
             'harian' => [],
             'peringatan_rob' => $this->uraiPeringatanRob(null),
+            'kalender_bulan' => $this->kalenderBulan(),
         ];
     }
 
@@ -566,6 +670,10 @@ class BmkgMaritimService
             ],
         ]);
 
+        if (is_array($pelabuhan)) {
+            $pelabuhan['harian'] = $this->lengkapiStatusRobHarian($pelabuhan['harian'] ?? [], $robFake);
+        }
+
         return array_merge($pelabuhan ?? [], [
             'ok' => true,
             'tersedia' => true,
@@ -573,6 +681,7 @@ class BmkgMaritimService
             'sumber_url' => (string) config('alir.cuaca.bmkg_maritim_url', 'https://maritim.bmkg.go.id/'),
             'diambil_pada' => Carbon::now('Asia/Jakarta')->toIso8601String(),
             'peringatan_rob' => $robFake,
+            'kalender_bulan' => $this->kalenderBulan(),
         ]);
     }
 }

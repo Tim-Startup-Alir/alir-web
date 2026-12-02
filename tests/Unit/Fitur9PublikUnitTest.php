@@ -229,7 +229,7 @@ test('BmkgMaritimService memparsing XK018 UTC ke WIB, peringatan rob Pekalongan/
                         'tides' => 0.42,
                     ],
                 ],
-                'forecast_day2' => [
+                'forecast_day2-4' => [
                     [
                         'time' => '2026-12-03 06:00 UTC',
                         'weather' => 'Hujan Ringan',
@@ -240,6 +240,17 @@ test('BmkgMaritimService memparsing XK018 UTC ke WIB, peringatan rob Pekalongan/
                         'current_to' => 'Timur',
                         'current_speed' => 0.50,
                         'tides' => 0.35,
+                    ],
+                    [
+                        'time' => '2026-12-04 06:00 UTC',
+                        'weather' => 'Berawan',
+                        'temp_avg' => 29,
+                        'rh_avg' => 82,
+                        'wave_cat' => 'Rendah',
+                        'wave_height' => 0.5,
+                        'current_to' => 'Timur Laut',
+                        'current_speed' => 0.45,
+                        'tides' => 0.31,
                     ],
                 ],
             ], 200)
@@ -284,10 +295,14 @@ test('BmkgMaritimService memparsing XK018 UTC ke WIB, peringatan rob Pekalongan/
     expect($live['jam_pasang_tertinggi'])->toBe('13.00');
     expect($live['per_jam_24'])->toHaveCount(2);
     expect($live['per_jam_24'][0]['jam_label'])->toBe('07.00');
-    expect($live['harian'])->toHaveCount(2);
+    expect($live['harian'])->toHaveCount(3);
+    expect($live['harian'][0]['rob_status'])->toBe('aman');
+    expect($live['harian'][1]['rob_status'])->toBe('pekalongan');
     expect($live['peringatan_rob']['pekalongan_terdampak'])->toBeTrue();
     expect($live['peringatan_rob']['jateng_terdampak'])->toBeTrue();
     expect($live['peringatan_rob']['daftar_pekalongan'][0]['label'])->toContain('Wonokerto');
+    expect($live['kalender_bulan']['jumlah_hari'])->toBeGreaterThanOrEqual(28);
+    expect($live['kalender_bulan']['hari'])->toHaveCount($live['kalender_bulan']['jumlah_hari']);
 
     // Simulasi cache jangka pendek kedaluwarsa & API error -> fallback ke cadangan permanen (NFR-08)
     Cache::forget(BmkgMaritimService::CACHE_KEY);

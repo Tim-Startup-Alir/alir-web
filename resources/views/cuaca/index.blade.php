@@ -244,60 +244,121 @@
                     </div>
                 </div>
 
-                <div class="duo" style="margin-top:20px">
-                    <div class="d7">
-                        <b style="font-size:16px">Ringkasan Pasang Surut 4 Hari (PPN Pekalongan)</b>
-                        <p class="xs muted" style="margin-top:4px">Hari ke-1 resolusi per jam, hari ke-2 s.d. ke-4 langkah 3 jam dari BMKG Maritim.</p>
-                        @foreach ($maritim['harian'] ?? [] as $hari)
-                            <div class="dy" style="grid-template-columns:minmax(108px,140px) 1fr auto">
-                                <b>{{ $hari['hari_label'] }}</b>
-                                <span class="small muted">
-                                    Gelombang maks {{ $fmtDesimal($hari['gelombang_maks_m'] ?? null, 1) }} m &middot; Puncak {{ $hari['jam_pasang_tertinggi'] ?? '-' }} WIB
-                                </span>
-                                <b>{{ $fmtDesimal($hari['pasang_terendah_m'] ?? null) }} &ndash; {{ $fmtDesimal($hari['pasang_tertinggi_m'] ?? null) }} m</b>
-                            </div>
-                        @endforeach
+                @php
+                    $daftarHarian = $maritim['harian'] ?? [];
+                    $harianByTanggal = collect($daftarHarian)->keyBy('tanggal');
+                    $hariPertama = $daftarHarian[0] ?? null;
+                    $tanggalTerpilihAwal = $hariPertama['tanggal'] ?? null;
+                    $robStatusPertama = $hariPertama['rob_status'] ?? 'aman';
+                    $kalenderBulan = $maritim['kalender_bulan'] ?? [
+                        'label_bulan' => now('Asia/Jakarta')->translatedFormat('F Y'),
+                        'offset_awal' => now('Asia/Jakarta')->startOfMonth()->dayOfWeekIso - 1,
+                        'hari' => [],
+                    ];
+                    $hariLuarBulan = collect($daftarHarian)->filter(
+                        fn ($h) => ! collect($kalenderBulan['hari'] ?? [])->contains('tanggal', $h['tanggal'] ?? '')
+                    )->values();
+                @endphp
+                <div id="kalender-4hari" style="margin-top:32px">
+                    <div class="sec-top" style="margin-bottom:18px">
+                        <div>
+                            <span class="kicker">KALENDER PASANG SURUT &middot; BMKG MARITIM</span>
+                            <h3 class="h2x" style="font-size:26px;margin-top:4px">Kalender {{ $kalenderBulan['label_bulan'] ?? '' }}</h3>
+                        </div>
+                        <span class="pill">Data resmi tersedia 4 hari ke depan</span>
                     </div>
 
-                    <div class="d7" id="peringatan-rob-card">
-                        <div class="row between wrapx" style="gap:8px;align-items:center">
-                            <b style="font-size:16px">{{ $peringatanRob['judul'] ?? 'Peringatan Dini Banjir Pesisir (Rob)' }}</b>
-                            @if ($pekalonganRob)
-                                <span class="pill" style="background:rgba(255,106,61,.15);color:var(--coral-dark)">Pekalongan Tercantum</span>
-                            @elseif ($jatengRob)
-                                <span class="pill" style="background:rgba(245,158,11,.15);color:#92400E">Jateng Aktif (Non-Pekalongan)</span>
-                            @else
-                                <span class="pill" style="background:rgba(20,184,166,.12);color:var(--teal-ink)">Pekalongan Tidak Tercantum</span>
+                    <div class="cal-w">
+                        <div class="calc">
+                            <div class="calh">
+                                <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span>
+                            </div>
+                            <div class="cal" id="rob-cal-bulan" role="grid" aria-label="Kalender bulanan pasang surut BMKG Maritim">
+                                @for ($pad = 0; $pad < ($kalenderBulan['offset_awal'] ?? 0); $pad++)
+                                    <div class="cd none" aria-hidden="true"></div>
+                                @endfor
+
+                                @foreach ($kalenderBulan['hari'] ?? [] as $hb)
+                                    @php
+                                        $tgl = $hb['tanggal'];
+                                        $dataHari = $harianByTanggal->get($tgl);
+                                        $adaData = is_array($dataHari);
+                                        $robSt = $dataHari['rob_status'] ?? 'aman';
+                                        $isSel = $tgl === $tanggalTerpilihAwal;
+                                    @endphp
+                                    <button
+                                        type="button"
+                                        class="cd {{ $adaData ? 'has-data s-'.$robSt : 'no-data' }} {{ ($hb['is_hari_ini'] ?? false) ? 'today' : '' }} {{ $isSel ? 'sel' : '' }}"
+                                        data-tgl="{{ $tgl }}"
+                                        dusk="rob-tgl-{{ $hb['hari_angka'] }}"
+                                        aria-selected="{{ $isSel ? 'true' : 'false' }}"
+                                        title="{{ $hb['tanggal_panjang'] ?? $tgl }}"
+                                    >
+                                        <b>{{ $hb['hari_angka'] }}</b>
+                                        @if ($adaData)
+                                            <small>{{ $fmtDesimal($dataHari['pasang_tertinggi_m'] ?? null) }}m</small>
+                                        @endif
+                                    </button>
+                                @endforeach
+                            </div>
+
+                            @if ($hariLuarBulan->isNotEmpty())
+                                <div class="row wrapx xs" style="gap:8px;margin-top:12px;align-items:center">
+                                    <span class="muted" style="font-weight:700">Awal bulan berikutnya (masih dalam 4 hari BMKG):</span>
+                                    @foreach ($hariLuarBulan as $hlb)
+                                        <button type="button" class="pill cd-extra" data-tgl="{{ $hlb['tanggal'] }}" style="cursor:pointer;background:#E0F2FE;border-color:#7DD3FC;color:var(--navy)">
+                                            {{ $hlb['hari_label'] }} ({{ $fmtDesimal($hlb['pasang_tertinggi_m'] ?? null) }} m)
+                                        </button>
+                                    @endforeach
+                                </div>
                             @endif
+
+                            <div class="row wrapx xs" style="gap:12px 16px;margin-top:16px;font-weight:700;color:var(--s-600)">
+                                <span class="row" style="gap:6px"><i class="cal-sw" style="background:#E0F2FE;border:1px solid #7DD3FC"></i>Data BMKG tersedia (4 hari)</span>
+                                <span class="row" style="gap:6px"><i class="cal-sw" style="background:#FEF3C7;border:1px solid #F59E0B"></i>Pantauan Rob Jateng</span>
+                                <span class="row" style="gap:6px"><i class="cal-sw" style="background:#FFD3C2;border:1px solid #FF6A3D"></i>Peringatan Rob Pekalongan</span>
+                                <span class="row" style="gap:6px"><i class="cal-sw" style="background:#F8FAFC;border:1.5px dashed #CBD5E1"></i>Belum tersedia (&gt; 4 hari / lampau)</span>
+                            </div>
+
+                            <div id="peringatan-rob-card" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--s-100)">
+                                <div class="row between wrapx" style="gap:8px;align-items:center">
+                                    <b style="font-size:13.5px">{{ $peringatanRob['judul'] ?? 'Peringatan Dini Banjir Pesisir (Rob)' }}</b>
+                                    @if ($peringatanRob['tersedia'] ?? false)
+                                        <span class="xs muted">Berlaku: <strong>{{ $peringatanRob['berlaku_mulai'] ?? '-' }}</strong> s.d. <strong>{{ $peringatanRob['berlaku_sampai'] ?? '-' }}</strong></span>
+                                    @endif
+                                </div>
+                                <p class="xs muted" style="margin-top:4px">
+                                    Klik tanggal apa saja pada kalender di atas. Data otomatis tersedia untuk jendela <strong>4 hari ke depan</strong> dari pembaruan BMKG Maritim terakhir.
+                                </p>
+                            </div>
                         </div>
 
-                        @if ($peringatanRob['tersedia'] ?? false)
-                            <p class="xs muted" style="margin-top:8px">
-                                Masa berlaku BMKG: <strong>{{ $peringatanRob['berlaku_mulai'] ?? '-' }}</strong> s.d. <strong>{{ $peringatanRob['berlaku_sampai'] ?? '-' }}</strong>
-                            </p>
-                            @if ($peringatanRob['ringkasan_kondisi'] ?? null)
-                                <p class="small" style="margin-top:10px">{{ $peringatanRob['ringkasan_kondisi'] }}</p>
-                            @endif
-                            @if ($pekalonganRob)
-                                <div class="small" style="margin-top:12px">
-                                    <strong>Wilayah Pekalongan tercantum:</strong>
-                                    {{ collect($peringatanRob['daftar_pekalongan'] ?? [])->pluck('label')->implode(', ') }}
+                        <div class="pick s-{{ $robStatusPertama }}" id="rob-day-pick" dusk="rob-day-pick">
+                            @if ($hariPertama)
+                                <div class="d">{{ strtoupper($hariPertama['hari_label'] ?? '-') }} &middot; {{ strtoupper($hariPertama['resolusi_label'] ?? 'BMKG MARITIM') }}</div>
+                                <div class="p">{{ $fmtDesimal($hariPertama['pasang_tertinggi_m'] ?? null) }} m</div>
+                                <div class="small" style="margin-top:4px;opacity:.85">
+                                    pasang tertinggi &middot; pukul {{ $hariPertama['jam_pasang_tertinggi'] ?? '-' }} WIB
                                 </div>
-                            @elseif ($jatengRob)
-                                <div class="small muted" style="margin-top:12px">
-                                    <strong>Pekalongan tidak tercantum</strong> pada periode ini. Wilayah Jawa Tengah yang tercantum di BMKG:
-                                    {{ collect($peringatanRob['daftar_jateng'] ?? [])->take(8)->pluck('label')->implode(', ') }}@if (count($peringatanRob['daftar_jateng'] ?? []) > 8), dan lainnya @endif.
+                                <div class="ch">
+                                    <span>{{ $hariPertama['rob_label'] ?? ($pekalonganRob ? 'Peringatan Rob Pekalongan' : ($jatengRob ? 'Pantauan Rob Jateng' : 'Pekalongan Tidak Tercantum')) }}</span>
                                 </div>
-                            @else
-                                <p class="small muted" style="margin-top:12px">
-                                    Tidak ada wilayah pesisir Pekalongan maupun Jawa Tengah yang tercantum dalam peringatan dini rob BMKG berlaku saat ini.
+                                <div class="small" style="margin-top:14px;line-height:1.6">
+                                    <div>Surut terendah: <strong>{{ $fmtDesimal($hariPertama['pasang_terendah_m'] ?? null) }} m</strong> ({{ $hariPertama['jam_pasang_terendah'] ?? '-' }} WIB)</div>
+                                    <div>Gelombang maks: <strong>{{ $fmtDesimal($hariPertama['gelombang_maks_m'] ?? null, 1) }} m</strong> ({{ $hariPertama['kategori_gelombang'] ?: '-' }})</div>
+                                    <div>Arus maks: <strong>{{ $fmtDesimal($hariPertama['arus_maks_ms'] ?? null) }} m/dt</strong>@if ($hariPertama['arus_arah'] ?? null) ke {{ $hariPertama['arus_arah'] }}@endif</div>
+                                </div>
+                                <p class="xs muted" style="margin-top:12px;line-height:1.55">
+                                    @if (! empty($hariPertama['rob_pekalongan_area']))
+                                        Tercantum di BMKG pada tanggal ini: {{ implode(', ', $hariPertama['rob_pekalongan_area']) }}.
+                                    @elseif (! empty($hariPertama['rob_jateng_area']))
+                                        Pekalongan tidak tercantum pada tanggal ini. Wilayah Jateng tercantum: {{ implode(', ', array_slice($hariPertama['rob_jateng_area'], 0, 5)) }}.
+                                    @else
+                                        Tidak ada wilayah pesisir Jawa Tengah tercantum dalam peringatan dini rob BMKG pada tanggal ini.
+                                    @endif
                                 </p>
                             @endif
-                        @else
-                            <p class="small muted" style="margin-top:10px">
-                                Feed peringatan dini banjir pesisir BMKG sedang tidak tersedia saat ini. Rujuk portal resmi BMKG Maritim untuk pembaruan terbaru.
-                            </p>
-                        @endif
+                        </div>
                     </div>
                 </div>
             @else
@@ -315,7 +376,7 @@
                 <span>
                     Sumber data: <a href="{{ $sumberBmkgUrl }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;font-weight:700">BMKG Prakiraan Cuaca (ADM4)</a>
                     &amp; <a href="{{ $maritimBmkgUrl }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;font-weight:700">BMKG Maritim (PPN Pekalongan &amp; Peringatan Dini Banjir Pesisir)</a>.
-                    Ditampilkan apa adanya (horizon prakiraan maritim 4 hari; kalender rob 30 hari &amp; prakiraan musim 3 bulan tidak ditampilkan karena belum tersedia pada API resmi BMKG).
+                    Ditampilkan apa adanya tanpa prediksi buatan ALIR: prakiraan cuaca tersedia 3 hari (langkah 3 jam), sedangkan pasang surut maritim tersedia hingga 4 hari ke depan (kalender bulanan hanya terisi pada jendela 4 hari tersebut, dan prakiraan musim 3 bulan belum ditampilkan karena tidak tersedia melalui API publik resmi BMKG).
                 </span>
             </p>
         </section>

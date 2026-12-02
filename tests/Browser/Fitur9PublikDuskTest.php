@@ -101,6 +101,10 @@ test('pbi-9.1 dan pbi-9.3 dusk halaman landing, peta publik, transparansi, dan c
             ->assertDontSee('Donatur Tersembunyi')
             ->assertSee('UD Dusk');
 
+        $sekarangWib = now('Asia/Jakarta');
+        $tglTersediaBesok = $sekarangWib->day < $sekarangWib->daysInMonth ? '@rob-tgl-' . ($sekarangWib->day + 1) : '.cd.has-data';
+        $tglLuarHorizon = $sekarangWib->day <= 20 ? '@rob-tgl-28' : '@rob-tgl-1';
+
         $browser->visit('/cuaca')
             ->waitForText('Prakiraan per 3 jam')
             ->waitForText('Pelabuhan Perikanan Nusantara Pekalongan', 5)
@@ -108,7 +112,16 @@ test('pbi-9.1 dan pbi-9.3 dusk halaman landing, peta publik, transparansi, dan c
             ->scrollIntoView('#pasang')
             ->waitForText('BMKG Maritim', 5)
             ->waitFor('svg#tide path', 5)
-            ->assertPresent('#tslide');
+            ->assertPresent('#tslide')
+            ->scrollIntoView('#kalender-4hari')
+            ->waitFor('@rob-tgl-1', 5)
+            ->assertPresent('@rob-tgl-28')
+            ->click($tglTersediaBesok)
+            ->waitForTextIn('@rob-day-pick', '0,34 m', 5)
+            ->assertSeeIn('@rob-day-pick', 'Ulujami (Pemalang)')
+            ->click($tglLuarHorizon)
+            ->waitForTextIn('@rob-day-pick', 'Data belum tersedia', 5)
+            ->assertSeeIn('@rob-day-pick', 'Di luar jangkauan prakiraan 4 hari BMKG Maritim');
     });
 });
 
