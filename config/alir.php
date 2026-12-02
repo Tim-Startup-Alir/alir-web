@@ -34,9 +34,40 @@ return [
         'foto_maks_kb' => (int) env('ALIR_KONFIRMASI_FOTO_MAKS_KB', 5120),
     ],
 
+    // F-08 Dokumentasi dan Edukasi (PBI-022)
+    'dokumentasi' => [
+        'foto_maks_kb' => (int) env('ALIR_DOKUMENTASI_FOTO_MAKS_KB', 5120),
+        'video_maks_kb' => (int) env('ALIR_DOKUMENTASI_VIDEO_MAKS_KB', 51200),
+        'keterangan_maks' => 1000,
+    ],
+
+    // F-02 Pelaporan Banjir (PBI-004)
+    'laporan' => [
+        'foto_maks_kb' => (int) env('ALIR_LAPORAN_FOTO_MAKS_KB', 5120),
+        // NFR-02: batas kirim laporan per IP
+        'batas_per_menit' => (int) env('ALIR_LAPORAN_BATAS_PER_MENIT', 5),
+        'batas_per_jam' => (int) env('ALIR_LAPORAN_BATAS_PER_JAM', 20),
+        // pelacakan laporan lewat kode: batas pencarian per IP
+        'lacak_per_menit' => (int) env('ALIR_LACAK_PER_MENIT', 10),
+        'lacak_per_jam' => (int) env('ALIR_LACAK_PER_JAM', 60),
+    ],
+
     // FR-24: radius cadangan cakupan kelurahan bila batas_wilayah (GeoJSON) belum diisi
     'wilayah' => [
         'radius_cakupan_default_m' => (int) env('ALIR_RADIUS_CAKUPAN_M', 1500),
+    ],
+
+    // F-05: rekomendasi dan penugasan relawan
+    'penugasan' => [
+        'bobot' => [
+            'jarak' => 40,
+            'kapasitas' => 25,
+            'wilayah' => 20,
+            'jadwal' => 15,
+        ],
+        'radius_rekomendasi_km' => (float) env('ALIR_PENUGASAN_RADIUS_KM', 5),
+        'kecepatan_eta_kmh' => (float) env('ALIR_PENUGASAN_KECEPATAN_ETA_KMH', 15),
+        'batas_kandidat_per_kelurahan' => 3,
     ],
 
     // FR-10 / mockup Inventaris: level stok aman, menipis, kritis

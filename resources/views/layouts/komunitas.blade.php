@@ -45,6 +45,11 @@
                 <i data-lucide="calendar-clock"></i>Jadwal Siaga
             </a>
         @endif
+        @if (Route::has('komunitas.penugasan.index'))
+            <a href="{{ route('komunitas.penugasan.index') }}" class="{{ request()->routeIs('komunitas.penugasan.*') ? 'on' : '' }}">
+                <i data-lucide="clipboard-check"></i>Penugasan
+            </a>
+        @endif
         {{-- F-03 Pemetaan Titik Banjir --}}
         @if (Route::has('komunitas.konfirmasi.index'))
             <a href="{{ route('komunitas.konfirmasi.index') }}" class="{{ request()->routeIs('komunitas.konfirmasi.*') ? 'on' : '' }}" aria-label="Konfirmasi Lapangan, {{ $jumlahKonfirmasiDiminta }} permintaan menunggu">
@@ -52,6 +57,11 @@
                 @if ($jumlahKonfirmasiDiminta > 0)<span class="tag amber" aria-label="{{ $jumlahKonfirmasiDiminta }} permintaan menunggu">{{ $jumlahKonfirmasiDiminta }}</span>@endif
             </a>
         @endif
+
+        {{-- F-08 Dokumentasi dan Edukasi --}}
+        <a href="{{ route('komunitas.dokumentasi.index') }}" class="{{ request()->routeIs('komunitas.dokumentasi.*') ? 'on' : '' }}">
+            <i data-lucide="camera"></i>Dokumentasi Aksi
+        </a>
 
         <div style="margin-top:auto;padding-top:20px">
             <a href="{{ url('/') }}">

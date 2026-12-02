@@ -1,9 +1,13 @@
 <?php
 
+use App\Http\Controllers\Admin\CariLaporanController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
+use App\Http\Controllers\Admin\DokumentasiController as AdminDokumentasiController;
 use App\Http\Controllers\Admin\JadwalKesiapsiagaanController as AdminJadwalController;
 use App\Http\Controllers\Admin\KomunitasController as AdminKomunitasController;
 use App\Http\Controllers\Admin\KonfirmasiLapanganController as AdminKonfirmasiLapanganController;
+use App\Http\Controllers\Admin\KontenEdukasiController as AdminKontenEdukasiController;
+use App\Http\Controllers\Admin\PenugasanRelawanController as AdminPenugasanRelawanController;
 use App\Http\Controllers\Admin\PetaLaporanController;
 use App\Http\Controllers\Admin\WilayahController as AdminWilayahController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
@@ -12,27 +16,60 @@ use App\Http\Controllers\Auth\ForcePasswordChangeController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisteredKomunitasController;
 use App\Http\Controllers\Komunitas\DashboardController as KomunitasDashboardController;
+use App\Http\Controllers\Komunitas\DokumentasiController as KomunitasDokumentasiController;
 use App\Http\Controllers\Komunitas\JadwalKesiapsiagaanController as KomunitasJadwalController;
 use App\Http\Controllers\Komunitas\KonfirmasiLapanganController as KomunitasKonfirmasiLapanganController;
+use App\Http\Controllers\LacakLaporanController;
+use App\Http\Controllers\Komunitas\PenugasanRelawanController as KomunitasPenugasanRelawanController;
+use App\Http\Controllers\LaporanBanjirController;
 use App\Http\Controllers\ProfilKomunitasController;
+use App\Http\Controllers\Publik\CuacaController;
+use App\Http\Controllers\Publik\DonasiController;
+use App\Http\Controllers\Publik\EdukasiController;
+use App\Http\Controllers\Publik\GaleriController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+// Halaman publik. Beranda + modal Lapor Banjir = F-02 (PBI-004/005/006);
+// Cuaca, Donasi, Edukasi: tampilan FE saja (data contoh), tinggal diisi pemilik PBI masing-masing.
+Route::view('/', 'landing.index')->name('landing');
+Route::get('/cuaca', [CuacaController::class, 'index'])->name('cuaca');
+Route::get('/donasi', [DonasiController::class, 'index'])->name('donasi');
+Route::get('/edukasi', [EdukasiController::class, 'index'])->name('edukasi');
+Route::get('/edukasi/{konten}', [EdukasiController::class, 'show'])->where('konten', '[a-z0-9\-]+')->name('edukasi.show');
+
+// F-08 Galeri aksi relawan (PBI-023): hanya dokumentasi yang disetujui
+Route::get('/galeri', [GaleriController::class, 'index'])->name('galeri');
+Route::get('/galeri/{dokumentasi}/media', [GaleriController::class, 'media'])->middleware('throttle:120,1')->name('galeri.media');
+
+// F-02 Pelaporan Banjir publik tanpa login (NFR-02: CAPTCHA + rate limit)
+Route::post('/lapor', [LaporanBanjirController::class, 'store'])->middleware('throttle:lapor-banjir')->name('lapor.store');
+Route::post('/lapor/cek-lokasi', [LaporanBanjirController::class, 'cekLokasi'])->middleware('throttle:cek-lokasi')->name('lapor.cek-lokasi');
+Route::get('/lapor/diterima', [LaporanBanjirController::class, 'diterima'])->name('lapor.diterima');
+
+// Pelapor melacak progres laporan dengan kode ALR-XXXXXX (publik, dibatasi rate limit)
+Route::get('/lacak', [LacakLaporanController::class, 'index'])->name('lacak.index');
+Route::post('/lacak', [LacakLaporanController::class, 'cari'])->middleware('throttle:lacak-laporan')->name('lacak.cari');
+Route::get('/lacak/{kode}', [LacakLaporanController::class, 'show'])->where('kode', '[A-Za-z0-9\-]{1,20}')
+    ->middleware('throttle:lacak-laporan')->name('lacak.show');
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthenticatedSessionController::class, 'create'])->name('login');
     Route::post('/login', [AuthenticatedSessionController::class, 'store']);
 
     Route::get('/daftar', [RegisteredKomunitasController::class, 'create'])->name('register');
-    Route::post('/daftar', [RegisteredKomunitasController::class, 'store'])->name('register.store');
+    Route::post('/daftar', [RegisteredKomunitasController::class, 'store'])
+        ->middleware('throttle:6,1')
+        ->name('register.store');
     Route::get('/daftar/terkirim', [RegisteredKomunitasController::class, 'sent'])->name('register.sent');
 
     Route::get('/lupa-sandi', [PasswordResetController::class, 'requestForm'])->name('password.request');
-    Route::post('/lupa-sandi', [PasswordResetController::class, 'sendResetLink'])->name('password.email');
+    Route::post('/lupa-sandi', [PasswordResetController::class, 'sendResetLink'])
+        ->middleware('throttle:6,1')
+        ->name('password.email');
     Route::get('/reset-sandi/{token}', [PasswordResetController::class, 'resetForm'])->name('password.reset');
-    Route::post('/reset-sandi', [PasswordResetController::class, 'resetPassword'])->name('password.update');
+    Route::post('/reset-sandi', [PasswordResetController::class, 'resetPassword'])
+        ->middleware('throttle:6,1')
+        ->name('password.update');
 });
 
 Route::get('/daftar/verifikasi-email/{id}/{hash}', [RegisteredKomunitasController::class, 'verifyEmail'])
@@ -47,7 +84,7 @@ Route::put('/daftar/perbaikan/{komunitas}', [RegisteredKomunitasController::clas
     ->middleware('signed')
     ->name('register.perbaikan.update');
 
-Route::middleware('auth')->group(function () {
+Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->name('logout');
 
     Route::get('/ganti-sandi', [ForcePasswordChangeController::class, 'edit'])->name('password.force.edit');
@@ -64,11 +101,21 @@ Route::middleware('auth')->group(function () {
 
 Route::prefix('admin')
     ->name('admin.')
-    ->middleware(['auth', 'password.changed', 'role:admin'])
+    ->middleware(['auth', 'active', 'password.changed', 'role:admin'])
     ->group(function () {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
 
-        // F-03 Pemetaan Titik Banjir
+        // F-05 Rekomendasi dan penugasan relawan
+        Route::get('penugasan-relawan', [AdminPenugasanRelawanController::class, 'index'])->name('penugasan.index');
+        Route::post('laporan/{laporan}/penugasan', [AdminPenugasanRelawanController::class, 'store'])->name('penugasan.store');
+        Route::get('penugasan/{penugasan}', [AdminPenugasanRelawanController::class, 'show'])->name('penugasan.show');
+        Route::patch('penugasan/{penugasan}', [AdminPenugasanRelawanController::class, 'update'])->name('penugasan.update');
+        Route::delete('penugasan/{penugasan}', [AdminPenugasanRelawanController::class, 'destroy'])->name('penugasan.destroy');
+        Route::post('penugasan/{penugasan}/batalkan', [AdminPenugasanRelawanController::class, 'batalkan'])->name('penugasan.batalkan');
+        Route::post('penugasan/{penugasan}/alihkan', [AdminPenugasanRelawanController::class, 'alihkan'])->name('penugasan.alihkan');
+
+        // F-02 & F-03 Pelaporan dan Pemetaan Titik Banjir
+        Route::get('laporan/cari', CariLaporanController::class)->name('laporan.cari');
         Route::get('peta-laporan', [PetaLaporanController::class, 'index'])->name('peta-laporan.index');
         Route::get('peta-laporan/data', [PetaLaporanController::class, 'data'])->middleware('throttle:60,1')->name('peta-laporan.data');
         Route::get('peta-laporan/{laporan}/sekitar', [PetaLaporanController::class, 'sekitar'])->middleware('throttle:60,1')->name('peta-laporan.sekitar');
@@ -94,15 +141,25 @@ Route::prefix('admin')
             ->names('jadwal')
             ->parameters(['jadwal-kesiapsiagaan' => 'jadwal'])
             ->except(['show']);
+
+        // F-08 Moderasi dokumentasi (PBI-022) dan konten edukasi (PBI-024)
+        Route::get('dokumentasi', [AdminDokumentasiController::class, 'index'])->name('dokumentasi.index');
+        Route::get('dokumentasi/{dokumentasi}/media', [AdminDokumentasiController::class, 'media'])->name('dokumentasi.media');
+        Route::post('dokumentasi/{dokumentasi}/setujui', [AdminDokumentasiController::class, 'setujui'])->name('dokumentasi.setujui');
+        Route::post('dokumentasi/{dokumentasi}/tolak', [AdminDokumentasiController::class, 'tolak'])->name('dokumentasi.tolak');
+
+        Route::resource('edukasi', AdminKontenEdukasiController::class)
+            ->parameters(['edukasi' => 'konten'])
+            ->except(['show']);
+        Route::patch('edukasi/{konten}/status', [AdminKontenEdukasiController::class, 'status'])->name('edukasi.status');
     });
 
 Route::prefix('komunitas')
     ->name('komunitas.')
-    ->middleware(['auth', 'verified', 'password.changed', 'role:komunitas_relawan'])
+    ->middleware(['auth', 'active', 'verified', 'password.changed', 'role:komunitas_relawan'])
     ->group(function () {
         Route::get('/', [KomunitasDashboardController::class, 'index'])->name('dashboard');
 
-        // F-03 Pemetaan Titik Banjir
         Route::get('konfirmasi-lapangan', [KomunitasKonfirmasiLapanganController::class, 'index'])->name('konfirmasi.index');
         Route::get('konfirmasi-lapangan/{laporan}', [KomunitasKonfirmasiLapanganController::class, 'show'])->name('konfirmasi.show');
         Route::post('konfirmasi-lapangan/{laporan}', [KomunitasKonfirmasiLapanganController::class, 'store'])
@@ -110,8 +167,25 @@ Route::prefix('komunitas')
         Route::get('konfirmasi-lapangan/{laporan}/foto/{foto}', [KomunitasKonfirmasiLapanganController::class, 'fotoLaporan'])
             ->scopeBindings()->name('konfirmasi.foto-laporan');
 
+        // F-05 Penugasan yang diterima komunitas
+        Route::get('penugasan', [KomunitasPenugasanRelawanController::class, 'index'])->name('penugasan.index');
+        Route::get('penugasan/{penugasan}', [KomunitasPenugasanRelawanController::class, 'show'])->name('penugasan.show');
+        Route::post('penugasan/{penugasan}/respon', [KomunitasPenugasanRelawanController::class, 'respon'])
+            ->name('penugasan.respon');
+        Route::patch('penugasan/{penugasan}/progres', [KomunitasPenugasanRelawanController::class, 'progres'])
+            ->name('penugasan.progres');
+
         Route::get('profil/{komunitas?}', [ProfilKomunitasController::class, 'editKomunitas'])->name('profil.edit');
         Route::put('profil/{komunitas?}', [ProfilKomunitasController::class, 'updateKomunitas'])->name('profil.update');
 
         Route::get('jadwal-kesiapsiagaan', [KomunitasJadwalController::class, 'index'])->name('jadwal.index');
+
+        // F-08 Dokumentasi aksi (PBI-022)
+        Route::get('dokumentasi', [KomunitasDokumentasiController::class, 'index'])->name('dokumentasi.index');
+        Route::get('dokumentasi/unggah', [KomunitasDokumentasiController::class, 'create'])->name('dokumentasi.create');
+        Route::post('dokumentasi', [KomunitasDokumentasiController::class, 'store'])->middleware('throttle:10,1')->name('dokumentasi.store');
+        Route::get('dokumentasi/{dokumentasi}/media', [KomunitasDokumentasiController::class, 'media'])->name('dokumentasi.media');
+        Route::get('dokumentasi/{dokumentasi}/perbaiki', [KomunitasDokumentasiController::class, 'edit'])->name('dokumentasi.edit');
+        Route::put('dokumentasi/{dokumentasi}', [KomunitasDokumentasiController::class, 'update'])->middleware('throttle:10,1')->name('dokumentasi.update');
+        Route::delete('dokumentasi/{dokumentasi}', [KomunitasDokumentasiController::class, 'destroy'])->middleware('throttle:20,1')->name('dokumentasi.destroy');
     });
