@@ -23,6 +23,7 @@
     @include('landing.partials.hero', [
         'kelurahan' => $kelurahan,
         'cuacaUtama' => $cuacaUtama ?? null,
+        'maritim' => $maritim ?? null,
         'statistik' => $statistik ?? [],
         'feedLaporan' => $feedLaporan ?? [],
     ])

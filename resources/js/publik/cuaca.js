@@ -6,6 +6,7 @@ import { rain } from './fx';
 
 const cfg = JSON.parse(document.getElementById('cuaca-config')?.textContent || '{}');
 const WILAYAH = Array.isArray(cfg.wilayah) ? cfg.wilayah : [];
+const MARITIM = cfg.maritim && typeof cfg.maritim === 'object' ? cfg.maritim : {};
 
 rain($('#rain'), { n: 120 });
 
@@ -83,4 +84,129 @@ $$('#locs .loc').forEach((b) => {
 });
 
 renderWilayah(0);
+renderPasangSurut();
 mountReveal();
+
+function renderPasangSurut() {
+    const svg = $('#tide');
+    const slider = $('#tslide');
+    const perJam = Array.isArray(MARITIM.per_jam_24) ? MARITIM.per_jam_24 : [];
+    if (!svg || !perJam.length) return;
+
+    const W = 840;
+    const H = 240;
+    const padL = 48;
+    const padR = 24;
+    const padT = 24;
+    const padB = 34;
+
+    const values = perJam.map((p) => Number(p.pasang_m ?? 0));
+    let minV = Math.min(...values);
+    let maxV = Math.max(...values);
+    if (Math.abs(maxV - minV) < 0.1) {
+        minV -= 0.1;
+        maxV += 0.1;
+    } else {
+        const span = maxV - minV;
+        minV -= span * 0.12;
+        maxV += span * 0.14;
+    }
+
+    const mapX = (i) => padL + (i / Math.max(1, perJam.length - 1)) * (W - padL - padR);
+    const mapY = (v) => padT + ((maxV - v) / (maxV - minV)) * (H - padT - padB);
+    const fmtM = (v) => Number(v).toFixed(2).replace('.', ',');
+
+    const pts = perJam.map((p, i) => ({
+        x: mapX(i),
+        y: mapY(Number(p.pasang_m ?? 0)),
+        raw: p,
+    }));
+
+    const linePath = pts.map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
+    const baseLineY = (H - padB).toFixed(1);
+    const areaPath = `${linePath} L${pts[pts.length - 1].x.toFixed(1)},${baseLineY} L${pts[0].x.toFixed(1)},${baseLineY} Z`;
+
+    const zeroLine = minV <= 0 && maxV >= 0
+        ? `<line x1="${padL}" y1="${mapY(0).toFixed(1)}" x2="${W - padR}" y2="${mapY(0).toFixed(1)}" stroke="rgba(248,250,252,.22)" stroke-dasharray="4 4" stroke-width="1"/>
+           <text x="6" y="${(mapY(0) + 4).toFixed(1)}" fill="rgba(248,250,252,.55)" font-size="11" font-weight="700">0,0 m</text>`
+        : '';
+
+    const peakIdx = values.reduce((best, val, idx) => (val > values[best] ? idx : best), 0);
+    const peakPt = pts[peakIdx];
+
+    const ticks = perJam
+        .map((p, i) => ({ p, i, pt: pts[i] }))
+        .filter(({ i }) => i % 3 === 0 || i === perJam.length - 1)
+        .map(
+            ({ p, pt }) =>
+                `<text x="${pt.x.toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="rgba(248,250,252,.6)" font-size="11" font-weight="700">${esc(p.jam_label)}</text>`
+        )
+        .join('');
+
+    svg.innerHTML = `
+        <defs>
+            <linearGradient id="tideGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.45"/>
+                <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0.02"/>
+            </linearGradient>
+        </defs>
+        ${zeroLine}
+        <path d="${areaPath}" fill="url(#tideGrad)"/>
+        <path d="${linePath}" fill="none" stroke="#38BDF8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="5" fill="#FF6A3D" stroke="#F8FAFC" stroke-width="2"/>
+        <line id="t-guide" x1="${pts[0].x.toFixed(1)}" y1="${padT}" x2="${pts[0].x.toFixed(1)}" y2="${H - padB}" stroke="rgba(255,106,61,.5)" stroke-dasharray="3 3" stroke-width="1.5"/>
+        <circle id="t-dot" cx="${pts[0].x.toFixed(1)}" cy="${pts[0].y.toFixed(1)}" r="7" fill="#FF6A3D" stroke="#F8FAFC" stroke-width="2.5"/>
+        ${ticks}
+    `;
+
+    const pilihJam = (idx) => {
+        const i = Math.max(0, Math.min(perJam.length - 1, idx));
+        const item = perJam[i];
+        const pt = pts[i];
+        const detailEl = $('#tide-detail');
+        const metaEl = $('#tide-meta');
+        const badgeEl = $('#tide-time-badge');
+        const dotEl = $('#t-dot');
+        const guideEl = $('#t-guide');
+
+        if (detailEl) {
+            detailEl.textContent = `${fmtM(item.pasang_m ?? 0)} m`;
+        }
+        if (badgeEl) {
+            badgeEl.textContent = `${item.jam_label} WIB`;
+        }
+        if (metaEl) {
+            const gel = item.tinggi_gelombang_m !== null && item.tinggi_gelombang_m !== undefined
+                ? `${Number(item.tinggi_gelombang_m).toFixed(1).replace('.', ',')} m (${item.kategori_gelombang || '-'})`
+                : '-';
+            const arus = item.arus_ms !== null && item.arus_ms !== undefined
+                ? `${fmtM(item.arus_ms)} m/dt ke ${item.arus_arah || '-'}`
+                : '-';
+            const cuaca = item.cuaca ? `${item.cuaca}${item.suhu_c !== null ? ` · ${item.suhu_c}°C` : ''}` : '';
+            metaEl.textContent = `${item.hari_label}, ${item.jam_label} WIB · Gelombang ${gel} · Arus ${arus}${cuaca ? ` · ${cuaca}` : ''}`;
+        }
+        if (dotEl && guideEl) {
+            dotEl.setAttribute('cx', pt.x.toFixed(1));
+            dotEl.setAttribute('cy', pt.y.toFixed(1));
+            guideEl.setAttribute('x1', pt.x.toFixed(1));
+            guideEl.setAttribute('x2', pt.x.toFixed(1));
+        }
+    };
+
+    const nowMs = Date.now();
+    const currentIdx = perJam.reduce((best, item, idx) => {
+        const ts = Date.parse(item.waktu_iso || '');
+        const bestTs = Date.parse(perJam[best]?.waktu_iso || '');
+        if (Number.isNaN(ts)) return best;
+        if (Number.isNaN(bestTs)) return idx;
+        return Math.abs(ts - nowMs) < Math.abs(bestTs - nowMs) ? idx : best;
+    }, 0);
+
+    if (slider) {
+        slider.max = String(perJam.length - 1);
+        slider.value = String(currentIdx);
+        slider.oninput = (e) => pilihJam(Number(e.target.value));
+    }
+
+    pilihJam(currentIdx);
+}

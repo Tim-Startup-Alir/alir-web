@@ -161,12 +161,15 @@ test('pbi-9.3 landing page, dashboard transparansi, dan cuaca BMKG berjalan deng
         ->assertOk()
         ->assertSee('Air naik.')
         ->assertSee('Titik banjir')
-        ->assertSee('112');
+        ->assertSee('112')
+        ->assertSee('0,36 m');
 
     $this->get(route('cuaca'))
         ->assertOk()
-        ->assertSee('Badan Meteorologi, Klimatologi, dan Geofisika (BMKG)')
-        ->assertSee('Data belum tersedia');
+        ->assertSee('BMKG Maritim')
+        ->assertSee('Pelabuhan Perikanan Nusantara Pekalongan')
+        ->assertSee('0,36 m')
+        ->assertSee('Pasang Surut &amp; Peringatan Dini Rob', false);
 
     // Isi data transparansi dan verifikasi penelusuran wishlist
     $kom = KomunitasRelawan::firstOrFail();
@@ -222,4 +225,8 @@ test('command alir:perbarui-cuaca menangani kegagalan API BMKG tanpa crash', fun
     Http::fake(['*' => Http::response(null, 503)]);
 
     $this->artisan('alir:perbarui-cuaca')->assertExitCode(0);
+
+    $this->get(route('cuaca'))
+        ->assertOk()
+        ->assertSee('Data belum tersedia');
 });

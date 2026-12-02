@@ -9,6 +9,7 @@ use App\Models\TransaksiDonasi;
 use App\Models\Wilayah;
 use App\Models\WishlistDonasi;
 use App\Services\BmkgCuacaService;
+use App\Services\BmkgMaritimService;
 use App\Services\PetaPublikService;
 use App\Services\TransparansiService;
 use Database\Seeders\KomunitasDefaultSeeder;
@@ -53,8 +54,11 @@ test('BmkgCuacaService memparsing data BMKG per 3 jam dan fallback ke database s
     $service = app(BmkgCuacaService::class);
     $hasil = $service->untukWilayah($tirto, true);
 
+    $sekarangWib = now('Asia/Jakarta');
     expect($hasil['tersedia'])->toBeTrue();
     expect($hasil['cadangan'])->toBeFalse();
+    expect($hasil['diperbarui_label'])->toContain($sekarangWib->format('H.') . substr($sekarangWib->format('i'), 0, 1));
+    expect($hasil['diambil_pada'])->toEndWith('+07:00');
     expect($hasil['terkini']['suhu_c'])->toBe(28);
     expect($hasil['terkini']['kondisi'])->toBe('Hujan Ringan');
     expect(count($hasil['prakiraan_3jam']))->toBe(2);
@@ -66,6 +70,8 @@ test('BmkgCuacaService memparsing data BMKG per 3 jam dan fallback ke database s
     $cadangan = $service->untukWilayah($tirto);
     expect($cadangan['tersedia'])->toBeTrue();
     expect($cadangan['cadangan'])->toBeTrue();
+    expect($cadangan['diperbarui_label'])->toBe($hasil['diperbarui_label']);
+    expect($cadangan['terkini']['jam_label'])->toBe($hasil['terkini']['jam_label']);
     expect($cadangan['terkini']['kondisi'])->toBe('Hujan Ringan');
 });
 
@@ -182,4 +188,113 @@ test('TransparansiService hanya menghitung donasi berhasil dan menyembunyikan na
 
     $trace = $service->telusuriWishlist($wl);
     expect($trace['donasi'][0]['nama'])->toBe('Anonim');
+});
+
+test('BmkgMaritimService memparsing XK018 UTC ke WIB, peringatan rob Pekalongan/Jateng, dan fallback ke cadangan saat API gagal', function () {
+    config(['alir.cuaca.driver' => 'bmkg']);
+
+    Http::fake([
+        'dataweb.bmkg.go.id/maritim/fisp/multi-api/pelabuhan/*' => Http::sequence()
+            ->push([
+                'code' => 'XK018',
+                'name' => ['id' => 'Pelabuhan Perikanan Nusantara'],
+                'issued' => '2026-12-01 12:00 UTC',
+                'forecast_day1' => [
+                    [
+                        'time' => '2026-12-02 00:00 UTC', // 07.00 WIB
+                        'weather' => 'Cerah Berawan',
+                        'temp_avg' => 27,
+                        'rh_avg' => 88,
+                        'wind_from' => 'Barat Daya',
+                        'wind_speed' => 4,
+                        'wind_gust' => 8,
+                        'wave_cat' => 'Rendah',
+                        'wave_height' => 0.5,
+                        'current_to' => 'Timur Laut',
+                        'current_speed' => 0.62,
+                        'tides' => 0.05,
+                    ],
+                    [
+                        'time' => '2026-12-02 06:00 UTC', // 13.00 WIB
+                        'weather' => 'Berawan',
+                        'temp_avg' => 30,
+                        'rh_avg' => 79,
+                        'wind_from' => 'Barat Laut',
+                        'wind_speed' => 7,
+                        'wind_gust' => 14,
+                        'wave_cat' => 'Rendah',
+                        'wave_height' => 0.7,
+                        'current_to' => 'Timur',
+                        'current_speed' => 0.85,
+                        'tides' => 0.42,
+                    ],
+                ],
+                'forecast_day2' => [
+                    [
+                        'time' => '2026-12-03 06:00 UTC',
+                        'weather' => 'Hujan Ringan',
+                        'temp_avg' => 28,
+                        'rh_avg' => 85,
+                        'wave_cat' => 'Rendah',
+                        'wave_height' => 0.6,
+                        'current_to' => 'Timur',
+                        'current_speed' => 0.50,
+                        'tides' => 0.35,
+                    ],
+                ],
+            ], 200)
+            ->push(null, 500),
+        'dataweb.bmkg.go.id/maritim/fisp/api/warning/banjirrob/*' => Http::sequence()
+            ->push([
+                'title' => ['id' => 'Peringatan Dini Banjir Pesisir (Rob) Provinsi'],
+                'condition' => ['id' => 'Pasang maksimum berpotensi menimbulkan banjir pesisir.'],
+                'validity' => ['start' => '2026-12-03', 'end' => '2026-12-05'],
+                'daily_forecasts' => [
+                    [
+                        'date' => '2026-12-03',
+                        'areas' => [
+                            '332612' => [
+                                'idkecamatan' => '332612',
+                                'kecamatan' => 'Wonokerto',
+                                'kabkota' => 'Pekalongan',
+                                'provinsi' => 'Jawa Tengah',
+                            ],
+                            '332713' => [
+                                'idkecamatan' => '332713',
+                                'kecamatan' => 'Ulujami',
+                                'kabkota' => 'Pemalang',
+                                'provinsi' => 'Jawa Tengah',
+                            ],
+                        ],
+                    ],
+                ],
+            ], 200)
+            ->push(null, 500),
+    ]);
+
+    $service = app(BmkgMaritimService::class);
+    $live = $service->ringkasan();
+
+    expect($live['tersedia'])->toBeTrue();
+    expect($live['cadangan'])->toBeFalse();
+    expect($live['kode'])->toBe('XK018');
+    expect($live['nama'])->toBe('Pelabuhan Perikanan Nusantara Pekalongan');
+    expect($live['diterbitkan_wib'])->toBe('1 Des 19.00 WIB');
+    expect($live['pasang_tertinggi_m'])->toBe(0.42);
+    expect($live['jam_pasang_tertinggi'])->toBe('13.00');
+    expect($live['per_jam_24'])->toHaveCount(2);
+    expect($live['per_jam_24'][0]['jam_label'])->toBe('07.00');
+    expect($live['harian'])->toHaveCount(2);
+    expect($live['peringatan_rob']['pekalongan_terdampak'])->toBeTrue();
+    expect($live['peringatan_rob']['jateng_terdampak'])->toBeTrue();
+    expect($live['peringatan_rob']['daftar_pekalongan'][0]['label'])->toContain('Wonokerto');
+
+    // Simulasi cache jangka pendek kedaluwarsa & API error -> fallback ke cadangan permanen (NFR-08)
+    Cache::forget(BmkgMaritimService::CACHE_KEY);
+    $fallback = $service->ringkasan();
+
+    expect($fallback['tersedia'])->toBeTrue();
+    expect($fallback['cadangan'])->toBeTrue();
+    expect($fallback['ok'])->toBeFalse();
+    expect($fallback['pasang_tertinggi_m'])->toBe(0.42);
 });

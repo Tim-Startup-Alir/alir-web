@@ -71,8 +71,14 @@
                         </b>
                     </span>
                     <span style="text-align:right">
-                        <small>Pasang surut</small>
-                        <strong>Belum tersedia</strong>
+                        @if (($maritim['tersedia'] ?? false) && (($maritim['saat_ini']['pasang_m'] ?? $maritim['pasang_tertinggi_m'] ?? null) !== null))
+                            @php $pasangSaatIni = $maritim['saat_ini'] ?? null; @endphp
+                            <small>Pasang surut ({{ $pasangSaatIni['jam_label'] ?? ($maritim['jam_pasang_tertinggi'] ?? '-') }} WIB)</small>
+                            <strong>{{ number_format((float) ($pasangSaatIni['pasang_m'] ?? $maritim['pasang_tertinggi_m']), 2, ',', '.') }} m &middot; Puncak {{ number_format((float) $maritim['pasang_tertinggi_m'], 2, ',', '.') }} m</strong>
+                        @else
+                            <small>Pasang surut &middot; BMKG Maritim</small>
+                            <strong>Belum tersedia</strong>
+                        @endif
                     </span>
                 </a>
 

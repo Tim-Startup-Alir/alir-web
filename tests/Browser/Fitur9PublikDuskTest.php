@@ -103,8 +103,12 @@ test('pbi-9.1 dan pbi-9.3 dusk halaman landing, peta publik, transparansi, dan c
 
         $browser->visit('/cuaca')
             ->waitForText('Prakiraan per 3 jam')
-            ->assertSee('BMKG')
-            ->assertSee('Data belum tersedia');
+            ->waitForText('Pelabuhan Perikanan Nusantara Pekalongan', 5)
+            ->assertSee('0,36 m')
+            ->scrollIntoView('#pasang')
+            ->waitForText('BMKG Maritim', 5)
+            ->waitFor('svg#tide path', 5)
+            ->assertPresent('#tslide');
     });
 });
 
