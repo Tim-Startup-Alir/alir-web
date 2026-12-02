@@ -287,8 +287,14 @@ test('admin can assign an eligible community and the in-app notification is pers
         ->get(route('komunitas.penugasan.show', $penugasan))
         ->assertOk()
         ->assertSee('Bawa perlengkapan keselamatan.')
-        ->assertSee('Terima tugas')
-        ->assertSee('Alasan penolakan');
+        ->assertSee('Terima Tugas')
+        ->assertSee('Tolak Tugas')
+        ->assertSee('Konfirmasi kesediaan komunitas untuk menangani penugasan ini')
+        ->assertSee('Berikan alasan jika tidak dapat menerima')
+        ->assertSee('Alasan Penolakan')
+        ->assertSee('name="alasan_tolak" required', false)
+        ->assertSee('community-response-card community-response-accept', false)
+        ->assertSee('community-response-card community-response-reject', false);
 
     $this->post(route('komunitas.penugasan.respon', $penugasan), [
         'stage' => 'diterima',
@@ -759,9 +765,12 @@ test('community assignment list opens a separate detail view without inline resp
 
     $this->get(route('komunitas.penugasan.show', $penugasan))
         ->assertOk()
-        ->assertSee('Respons penugasan')
-        ->assertSee('Terima tugas')
-        ->assertSee('Alasan penolakan');
+        ->assertSee('community-response-grid', false)
+        ->assertSee('Terima Tugas')
+        ->assertSee('Tolak Tugas')
+        ->assertSee('Alasan Penolakan')
+        ->assertSee('community-response-card community-response-accept', false)
+        ->assertSee('community-response-card community-response-reject', false);
 });
 
 test('community progresses sequentially and progress events are audited', function () {
