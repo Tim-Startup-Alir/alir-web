@@ -40,6 +40,11 @@
                 <i data-lucide="map-pin"></i>Profil &amp; Posko
             </a>
         @endif
+        @if (Route::has('komunitas.posko.index'))
+            <a href="{{ route('komunitas.posko.index') }}" class="{{ request()->routeIs('komunitas.posko.*') ? 'on' : '' }}" dusk="menu-komunitas-posko">
+                <i data-lucide="tent"></i>Posko &amp; Area Layanan
+            </a>
+        @endif
         @if (Route::has('komunitas.jadwal.index'))
             <a href="{{ route('komunitas.jadwal.index') }}" class="{{ request()->routeIs('komunitas.jadwal.*') ? 'on' : '' }}">
                 <i data-lucide="calendar-clock"></i>Jadwal Siaga

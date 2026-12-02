@@ -37,7 +37,7 @@ class UpdateProfilKomunitasRequest extends FormRequest
             'posko_alamat' => ['nullable', 'string', 'max:255'],
             'posko_latitude' => ['required', 'numeric', 'between:-90,90'],
             'posko_longitude' => ['required', 'numeric', 'between:-180,180'],
-            'posko_radius_m' => ['required', 'integer', 'min:100'],
+            'posko_radius_m' => ['required', 'integer', 'min:'.config('alir.posko.radius_min_m', 100), 'max:'.config('alir.posko.radius_max_m', 10000)],
             'pernyataan_luar_cakupan' => ['nullable', 'boolean'],
         ];
 
@@ -73,7 +73,8 @@ class UpdateProfilKomunitasRequest extends FormRequest
             'posko_longitude.required' => 'Longitude posko utama wajib diisi.',
             'posko_longitude.between' => 'Longitude posko harus di antara -180 dan 180.',
             'posko_radius_m.required' => 'Radius layanan posko wajib diisi.',
-            'posko_radius_m.min' => 'Radius layanan posko minimal 100 meter.',
+            'posko_radius_m.min' => 'Radius layanan posko minimal '.config('alir.posko.radius_min_m', 100).' meter.',
+            'posko_radius_m.max' => 'Radius layanan posko maksimal '.config('alir.posko.radius_max_m', 10000).' meter.',
         ];
     }
 
