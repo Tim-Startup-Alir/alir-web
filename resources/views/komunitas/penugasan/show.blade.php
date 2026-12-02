@@ -30,11 +30,18 @@
 .community-progress-form textarea,.community-reject-form textarea{width:100%;min-height:84px;resize:vertical;border:1px solid #dce5ea;border-radius:8px;padding:10px;font:inherit;font-size:13px;color:#263d52}
 .community-step{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px;border-radius:8px;background:#f4f8f8}
 .community-step strong{color:#2c4b60;font-size:13px}
-.community-reject-form{display:grid;gap:9px;margin-top:12px;padding-top:12px;border-top:1px solid #edf1f4}
+.community-response-grid{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+.community-response-card{display:flex;flex-direction:column;gap:12px;min-width:0;height:100%}
+.community-response-card h3{margin:0}
+.community-response-description{margin:0;color:#718195;font-size:13px;line-height:1.55}
+.community-response-form{display:flex;flex:1;flex-direction:column;margin:0}
+.community-response-form .btn{width:100%;height:36px;margin-top:auto;font-size:13px}
+.community-reject-form{gap:10px;margin:0;padding:0;border:0}
 .community-detail-footer{display:flex;gap:8px;flex-wrap:wrap}
 .community-empty-timeline{color:#8392a0;font-size:12px}
 @media(max-width:760px){
  .community-detail-grid{grid-template-columns:1fr}
+ .community-response-grid{grid-template-columns:1fr}
  .community-detail-header{flex-direction:column}
  .community-detail-header h2{font-size:22px}
  .community-detail-facts{grid-template-columns:1fr 1fr}
@@ -140,25 +147,29 @@
         </div>
 
         @if ($penugasan->stage === 'menunggu')
-            <section class="community-detail-section">
-                <h3>Respons penugasan</h3>
-                <p class="muted">Tinjau kebutuhan dan lokasi sebelum menerima atau menolak tugas.</p>
-                <div class="community-detail-footer">
-                    <form method="POST" action="{{ route('komunitas.penugasan.respon',$penugasan) }}" data-submit-state>
+            <div class="community-response-grid">
+                <section class="community-detail-section community-response-card community-response-accept">
+                    <h3>Terima Tugas</h3>
+                    <p class="community-response-description">Konfirmasi kesediaan komunitas untuk menangani penugasan ini</p>
+                    <form method="POST" action="{{ route('komunitas.penugasan.respon',$penugasan) }}" class="community-response-form" data-submit-state>
                         @csrf
                         <input type="hidden" name="stage" value="diterima">
-                        <button class="btn btn-teal btn-sm" type="submit">Terima tugas</button>
+                        <button class="btn btn-teal btn-sm" type="submit">Terima Tugas</button>
                     </form>
-                </div>
-                <form method="POST" action="{{ route('komunitas.penugasan.respon',$penugasan) }}" class="community-reject-form" data-submit-state>
-                    @csrf
-                    <input type="hidden" name="stage" value="ditolak">
-                    <label>Alasan penolakan
-                        <textarea name="alasan_tolak" required maxlength="1000" placeholder="Jelaskan kendala yang membuat tugas tidak dapat diterima"></textarea>
-                    </label>
-                    <button class="btn btn-red btn-sm" type="submit">Kirim penolakan</button>
-                </form>
-            </section>
+                </section>
+                <section class="community-detail-section community-response-card community-response-reject">
+                    <h3>Tolak Tugas</h3>
+                    <p class="community-response-description">Berikan alasan jika tidak dapat menerima</p>
+                    <form method="POST" action="{{ route('komunitas.penugasan.respon',$penugasan) }}" class="community-response-form community-reject-form" data-submit-state>
+                        @csrf
+                        <input type="hidden" name="stage" value="ditolak">
+                        <label>Alasan Penolakan
+                            <textarea name="alasan_tolak" required maxlength="1000" placeholder="Jelaskan kendala yang membuat tugas tidak dapat diterima"></textarea>
+                        </label>
+                        <button class="btn btn-red btn-sm" type="submit">Tolak Tugas</button>
+                    </form>
+                </section>
+            </div>
         @elseif ($tahapBerikutnya)
             <section class="community-detail-section">
                 <h3>Pembaruan progres</h3>
