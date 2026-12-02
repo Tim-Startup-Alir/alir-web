@@ -87,6 +87,23 @@ renderWilayah(0);
 renderPasangSurut();
 mountReveal();
 
+function smoothSvgPath(pts) {
+    if (pts.length < 2) return '';
+    let d = `M${pts[0].x.toFixed(1)},${pts[0].y.toFixed(1)}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+        const p0 = pts[i === 0 ? i : i - 1];
+        const p1 = pts[i];
+        const p2 = pts[i + 1];
+        const p3 = pts[i + 2 < pts.length ? i + 2 : i + 1];
+        const cp1x = p1.x + (p2.x - p0.x) / 6;
+        const cp1y = p1.y + (p2.y - p0.y) / 6;
+        const cp2x = p2.x - (p3.x - p1.x) / 6;
+        const cp2y = p2.y - (p3.y - p1.y) / 6;
+        d += ` C${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${p2.x.toFixed(1)},${p2.y.toFixed(1)}`;
+    }
+    return d;
+}
+
 function renderPasangSurut() {
     const svg = $('#tide');
     const slider = $('#tslide');
@@ -95,22 +112,18 @@ function renderPasangSurut() {
 
     const W = 840;
     const H = 240;
-    const padL = 48;
+    const padL = 52;
     const padR = 24;
-    const padT = 24;
+    const padT = 22;
     const padB = 34;
 
     const values = perJam.map((p) => Number(p.pasang_m ?? 0));
-    let minV = Math.min(...values);
-    let maxV = Math.max(...values);
-    if (Math.abs(maxV - minV) < 0.1) {
-        minV -= 0.1;
-        maxV += 0.1;
-    } else {
-        const span = maxV - minV;
-        minV -= span * 0.12;
-        maxV += span * 0.14;
-    }
+    const robThreshold = 1.0;
+    let minV = Math.min(...values, 0);
+    let maxV = Math.max(...values, robThreshold);
+    const span = Math.max(0.2, maxV - minV);
+    minV -= span * 0.1;
+    maxV += span * 0.12;
 
     const mapX = (i) => padL + (i / Math.max(1, perJam.length - 1)) * (W - padL - padR);
     const mapY = (v) => padT + ((maxV - v) / (maxV - minV)) * (H - padT - padB);
@@ -122,14 +135,17 @@ function renderPasangSurut() {
         raw: p,
     }));
 
-    const linePath = pts.map((pt, i) => `${i === 0 ? 'M' : 'L'}${pt.x.toFixed(1)},${pt.y.toFixed(1)}`).join(' ');
+    const linePath = smoothSvgPath(pts);
     const baseLineY = (H - padB).toFixed(1);
     const areaPath = `${linePath} L${pts[pts.length - 1].x.toFixed(1)},${baseLineY} L${pts[0].x.toFixed(1)},${baseLineY} Z`;
 
-    const zeroLine = minV <= 0 && maxV >= 0
-        ? `<line x1="${padL}" y1="${mapY(0).toFixed(1)}" x2="${W - padR}" y2="${mapY(0).toFixed(1)}" stroke="rgba(248,250,252,.22)" stroke-dasharray="4 4" stroke-width="1"/>
-           <text x="6" y="${(mapY(0) + 4).toFixed(1)}" fill="rgba(248,250,252,.55)" font-size="11" font-weight="700">0,0 m</text>`
-        : '';
+    const yRob = mapY(robThreshold);
+    const robLine = `<line x1="${padL}" y1="${yRob.toFixed(1)}" x2="${W - padR}" y2="${yRob.toFixed(1)}" stroke="#E5484D" stroke-width="1.5" stroke-dasharray="6 6"/>
+        <text x="6" y="${(yRob + 4).toFixed(1)}" fill="#FCA5A5" font-size="11" font-weight="800">1,0 m</text>`;
+
+    const yZero = mapY(0);
+    const zeroLine = `<line x1="${padL}" y1="${yZero.toFixed(1)}" x2="${W - padR}" y2="${yZero.toFixed(1)}" stroke="rgba(248,250,252,.22)" stroke-dasharray="4 4" stroke-width="1"/>
+        <text x="6" y="${(yZero + 4).toFixed(1)}" fill="rgba(248,250,252,.55)" font-size="11" font-weight="700">0,0 m</text>`;
 
     const peakIdx = values.reduce((best, val, idx) => (val > values[best] ? idx : best), 0);
     const peakPt = pts[peakIdx];
@@ -146,16 +162,17 @@ function renderPasangSurut() {
     svg.innerHTML = `
         <defs>
             <linearGradient id="tideGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.45"/>
-                <stop offset="100%" stop-color="#0EA5E9" stop-opacity="0.02"/>
+                <stop offset="0%" stop-color="#FF6A3D" stop-opacity="0.45"/>
+                <stop offset="100%" stop-color="#FF6A3D" stop-opacity="0.0"/>
             </linearGradient>
         </defs>
         ${zeroLine}
+        ${robLine}
         <path d="${areaPath}" fill="url(#tideGrad)"/>
-        <path d="${linePath}" fill="none" stroke="#38BDF8" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="5" fill="#FF6A3D" stroke="#F8FAFC" stroke-width="2"/>
-        <line id="t-guide" x1="${pts[0].x.toFixed(1)}" y1="${padT}" x2="${pts[0].x.toFixed(1)}" y2="${H - padB}" stroke="rgba(255,106,61,.5)" stroke-dasharray="3 3" stroke-width="1.5"/>
-        <circle id="t-dot" cx="${pts[0].x.toFixed(1)}" cy="${pts[0].y.toFixed(1)}" r="7" fill="#FF6A3D" stroke="#F8FAFC" stroke-width="2.5"/>
+        <path d="${linePath}" fill="none" stroke="#FF6A3D" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="${peakPt.x.toFixed(1)}" cy="${peakPt.y.toFixed(1)}" r="4.5" fill="#FF6A3D" stroke="#F8FAFC" stroke-width="2"/>
+        <line id="t-guide" x1="${pts[0].x.toFixed(1)}" y1="${padT - 8}" x2="${pts[0].x.toFixed(1)}" y2="${H - padB}" stroke="rgba(248,250,252,.35)" stroke-width="1.5"/>
+        <circle id="t-dot" cx="${pts[0].x.toFixed(1)}" cy="${pts[0].y.toFixed(1)}" r="8" fill="#0B1E33" stroke="#F5F7FA" stroke-width="3"/>
         ${ticks}
     `;
 
@@ -169,8 +186,10 @@ function renderPasangSurut() {
         const dotEl = $('#t-dot');
         const guideEl = $('#t-guide');
 
+        const val = Number(item.pasang_m ?? 0);
         if (detailEl) {
-            detailEl.textContent = `${fmtM(item.pasang_m ?? 0)} m`;
+            detailEl.textContent = `${fmtM(val)} m`;
+            detailEl.style.color = val >= robThreshold ? '#FF6A3D' : '#F5F7FA';
         }
         if (badgeEl) {
             badgeEl.textContent = `${item.jam_label} WIB`;

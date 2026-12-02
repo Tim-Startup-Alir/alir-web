@@ -186,7 +186,7 @@
 
             @if ($maritimTersedia && ! empty($maritim['per_jam_24']))
                 <div class="tc">
-                    <div class="row between wrapx" style="gap:16px;align-items:flex-end;margin-bottom:14px">
+                    <div class="row between wrapx" style="gap:14px;align-items:flex-end;margin-bottom:16px">
                         <div>
                             <div class="xs" style="letter-spacing:.08em;color:rgba(248,250,252,.65);font-weight:800">
                                 TINGGI PASANG PER JAM &middot; {{ strtoupper($maritim['nama'] ?? 'PPN PEKALONGAN') }}
@@ -199,10 +199,10 @@
                             </div>
                         </div>
                         <div class="row wrapx" style="gap:8px">
-                            <span class="pill" style="background:rgba(56,189,248,.16);color:#BAE6FD;border-color:rgba(56,189,248,.28)">
+                            <span class="pill" style="background:rgba(255,106,61,.18);color:#FFD3C2;border-color:rgba(255,106,61,.35)">
                                 Puncak 24j: {{ $fmtDesimal($maritim['pasang_tertinggi_m'] ?? null) }} m ({{ ($maritim['hari_pasang_tertinggi'] ?? null) ? $maritim['hari_pasang_tertinggi'].' ' : '' }}{{ $maritim['jam_pasang_tertinggi'] ?? '-' }} WIB)
                             </span>
-                            <span class="pill" style="background:rgba(248,250,252,.08);color:#CBD5E1;border-color:rgba(248,250,252,.14)">
+                            <span class="pill" style="background:rgba(248,250,252,.08);color:#CBD5E1;border-color:rgba(248,250,252,.16)">
                                 Terendah 24j: {{ $fmtDesimal($maritim['pasang_terendah_m'] ?? null) }} m ({{ $maritim['jam_pasang_terendah'] ?? '-' }} WIB)
                             </span>
                         </div>
@@ -210,7 +210,7 @@
 
                     <svg id="tide" viewBox="0 0 840 240" aria-label="Grafik tinggi pasang surut 24 jam BMKG Maritim"></svg>
 
-                    <div class="row wrapx" style="gap:14px;align-items:center;margin-top:10px">
+                    <div class="row wrapx" style="gap:14px;align-items:center;margin-top:12px">
                         <label for="tslide" class="xs" style="color:rgba(248,250,252,.75);font-weight:700;white-space:nowrap">
                             Geser jam (WIB):
                         </label>
@@ -223,8 +223,23 @@
                             value="0"
                             style="flex:1"
                         >
-                        <span id="tide-time-badge" class="xs" style="color:#BAE6FD;font-weight:800;min-width:96px;text-align:right">
+                        <span id="tide-time-badge" class="xs" style="color:#FFD3C2;font-weight:800;min-width:84px;text-align:right">
                             {{ $maritim['per_jam_24'][0]['jam_label'] ?? '00.00' }} WIB
+                        </span>
+                    </div>
+
+                    <div class="row wrapx" style="gap:12px 20px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(248,250,252,.10);font-size:13px;color:#CBD5E1">
+                        <span class="row" style="gap:8px">
+                            <i style="width:18px;border-top:2px dashed #E5484D"></i>
+                            Batas rob acuan 1,0 m MSL (air masuk permukiman rendah; peringatan resmi merujuk BMKG Maritim)
+                        </span>
+                        <span class="row" style="gap:8px">
+                            <i style="width:18px;border-top:1px dashed rgba(248,250,252,.35)"></i>
+                            Muka laut rata-rata (0,0 m MSL)
+                        </span>
+                        <span class="row" style="gap:6px">
+                            <i style="width:10px;height:10px;border-radius:50%;background:#FF6A3D;display:inline-block"></i>
+                            Puncak 24 jam ({{ $fmtDesimal($maritim['pasang_tertinggi_m'] ?? null) }} m)
                         </span>
                     </div>
                 </div>
