@@ -3,20 +3,23 @@
 namespace App\Http\Controllers\Publik;
 
 use App\Http\Controllers\Controller;
+use App\Services\BmkgCuacaService;
 use Illuminate\View\View;
 
 /**
- * Halaman publik Cuaca & Rob. Saat ini FE saja: semua angka adalah contoh.
- * TODO (PBI cuaca): isi dari model Cuaca (API BMKG + BMKG Maritim) lalu kirim lewat view.
+ * Halaman publik Cuaca & Rob (PBI-9.3): prakiraan cuaca 3 jam dari BMKG per kelurahan (S2, S3)
+ * serta status pasang surut/rob mengikuti keputusan S1 & S4.
  */
 class CuacaController extends Controller
 {
-    public function index(): View
+    public function index(BmkgCuacaService $service): View
     {
+        $data = $service->semuaWilayah();
+
         return view('cuaca.index', [
-            // lokasi yang bisa dipilih: [nama, selisih pasang (m), selisih suhu (derajat)]
-            'lokasi' => [['Pekalongan Utara', 0, 0], ['Pekalongan Barat', 0.03, 1], ['Pekalongan Timur', -0.04, 0], ['Pekalongan Selatan', 0.06, -1]],
-            'ringkasan' => ['kondisi' => 'Hujan ringan', 'kelembaban' => 88, 'angin' => 14, 'curah' => 12, 'diperbarui' => '08.45'],
+            'wilayahCuaca' => $data['wilayah'],
+            'sumberBmkgUrl' => $data['sumber_url'],
+            'maritimBmkgUrl' => $data['maritim_url'],
         ]);
     }
 }

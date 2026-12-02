@@ -234,7 +234,7 @@ test('halaman publik beranda, cuaca, donasi, edukasi, dan konfigurasi form terse
         ->assertSee('id="lapor-config"', false)
         ->assertSee('challenges.cloudflare.com/turnstile', false);
 
-    foreach (['cuaca' => 'Kalender risiko rob', 'donasi' => 'Katalog kebutuhan posko', 'edukasi' => 'Seberapa dalam itu berbahaya'] as $route => $teks) {
+    foreach (['cuaca' => 'Prakiraan per 3 jam', 'donasi' => 'Katalog kebutuhan posko', 'edukasi' => 'Seberapa dalam itu berbahaya'] as $route => $teks) {
         $this->get(route($route))->assertOk()->assertSee($teks)->assertSee('id="lapor-config"', false);
     }
 });

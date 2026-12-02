@@ -1,91 +1,126 @@
 @extends('layouts.public')
 
-{{-- Cuaca & Rob: FE saja (mockup-alir/cuaca.html). Angka di grafik/kalender disimulasikan di resources/js/publik/cuaca.js. --}}
 @section('title', 'Cuaca & Rob - ALIR')
-@section('description', 'Prakiraan cuaca, pasang surut, dan kalender risiko rob Kota Pekalongan.')
+@section('description', 'Prakiraan cuaca resmi BMKG per 3 jam untuk wilayah cakupan ALIR Kota Pekalongan.')
 
 @push('head')
     @vite('resources/js/publik/cuaca.js')
 @endpush
+
+@php
+    $pertama = $wilayahCuaca[0] ?? null;
+    $terkini = $pertama['terkini'] ?? null;
+@endphp
 
 @section('content')
 <div class="pg-cuaca">
     <header class="cw-hero">
         <canvas id="rain" class="cw-rain" aria-hidden="true"></canvas>
         <div class="cw-in">
+            {{-- TODO(S2): Pilihan wilayah mengikuti kelurahan aktif di tabel wilayah (kode_adm4 BMKG). --}}
             <div class="locs" id="locs" style="animation:alirUp .6s both">
-                @foreach ($lokasi as $i => $l)
-                    <button type="button" class="loc {{ $i === 0 ? 'on' : '' }}" data-i="{{ $i }}"><i data-lucide="map-pin"></i>{{ $l[0] }}</button>
+                @foreach ($wilayahCuaca as $i => $w)
+                    <button type="button" class="loc {{ $i === 0 ? 'on' : '' }}" data-i="{{ $i }}" dusk="cuaca-loc-{{ $w['wilayah_id'] }}">
+                        <i data-lucide="map-pin"></i>Kel. {{ $w['nama'] }}
+                    </button>
                 @endforeach
             </div>
+
             <div class="cw-grid">
                 <div style="animation:alirUp .7s .1s both">
-                    <div class="upd"><i></i>BMKG &middot; diperbarui <span id="upd">{{ $ringkasan['diperbarui'] }}</span> WIB</div>
-                    <div class="tmp"><span class="deg"><span id="temp">27&deg;</span></span><i data-lucide="cloud-rain" class="bob big-ic"></i></div>
-                    <div class="cond">{{ $ringkasan['kondisi'] }}</div>
-                    <div class="hl" id="hl">{{ $ringkasan['kondisi'] }} &middot; Kelembapan {{ $ringkasan['kelembaban'] }}% &middot; Angin {{ $ringkasan['angin'] }} km/j</div>
+                    <div class="upd">
+                        <i></i>
+                        <span>
+                            BMKG &middot; diperbarui <span id="upd">{{ $pertama['diperbarui_label'] ?? 'Belum tersedia' }}</span>
+                            <span id="upd-badge">
+                                @if ($pertama && $pertama['cadangan'] && $pertama['tersedia'])
+                                    &middot; data terakhir tersimpan
+                                @endif
+                            </span>
+                        </span>
+                    </div>
+                    <div class="tmp">
+                        <span class="deg"><span id="temp">{{ $terkini && $terkini['suhu_c'] !== null ? $terkini['suhu_c'].'°' : '--°' }}</span></span>
+                        <span id="hero-icon-wrap">
+                            <i data-lucide="{{ $terkini['ikon'] ?? 'cloud' }}" class="bob big-ic"></i>
+                        </span>
+                    </div>
+                    <div class="cond" id="cond">{{ $terkini['kondisi'] ?? 'Data cuaca BMKG belum tersedia' }}</div>
+                    <div class="hl" id="hl">
+                        @if ($terkini)
+                            Kelembapan {{ $terkini['kelembaban'] ?? '-' }}% &middot; Angin {{ $terkini['kecepatan_angin_kmh'] ?? '-' }} km/j &middot; Hujan {{ $terkini['curah_hujan_mm'] ?? 0 }} mm
+                        @else
+                            Menunggu pembaruan data prakiraan dari API terbuka BMKG.
+                        @endif
+                    </div>
                 </div>
-                <div class="rob glass-d" style="animation:alirUp .7s .2s both" id="robnow"></div>
+
+                {{-- TODO(S1, S4): Sumber API terbuka pasang surut maritim belum disepakati; tidak menampilkan prediksi atau nilai rob buatan. --}}
+                <div class="rob glass-d" style="animation:alirUp .7s .2s both" id="robnow">
+                    <div class="rt">
+                        <span>PASANG SURUT &amp; ROB &middot; BMKG MARITIM</span>
+                        <span class="rk" style="background:rgba(248,250,252,.14);color:#CBD5E1">Informasi Eksternal</span>
+                    </div>
+                    <div class="pk">
+                        <b style="font-size:28px;line-height:1.2">Data belum tersedia</b>
+                    </div>
+                    <div class="adv">
+                        Data tinggi dan jam pasang tertinggi dari API terbuka belum tersedia di portal ini. ALIR tidak menghitung prediksi atau status siaga secara mandiri.
+                        Pantau peringatan resmi banjir pesisir langsung di BMKG Maritim.
+                    </div>
+                    <a href="{{ $maritimBmkgUrl }}" target="_blank" rel="noopener noreferrer">
+                        Buka BMKG Maritim<i data-lucide="external-link"></i>
+                    </a>
+                </div>
             </div>
         </div>
         <div data-hero-water="#F5F7FA" data-h="130px" aria-hidden="true"></div>
     </header>
 
     <div class="cw-main">
-        <section class="hour-c">
-            <div class="row between" style="padding:0 16px 14px"><b>Per jam</b><span class="small muted">Suhu 24 jam ke depan</span></div>
+        {{-- TODO(S3): Prakiraan BMKG tersedia dalam langkah 3 jam (tanpa interpolasi per jam). --}}
+        <section class="hour-c" aria-labelledby="prakiraan-3jam-judul">
+            <div class="row between wrapx" style="padding:0 16px 14px;gap:8px">
+                <b id="prakiraan-3jam-judul">Prakiraan per 3 jam</b>
+                <span class="small muted">24 jam ke depan &middot; langkah 3 jam dari BMKG</span>
+            </div>
             <div class="hourly" id="hourly"></div>
         </section>
 
         <section class="duo" data-reveal>
-            <div class="d7"><b style="font-size:16px">Prakiraan 7 hari</b><div id="daily"></div></div>
+            <div class="d7">
+                <b style="font-size:16px">Prakiraan 3 hari (BMKG)</b>
+                <div id="daily"></div>
+            </div>
             <div class="tiles" id="tiles"></div>
         </section>
 
-        <section id="pasang" style="margin-top:100px">
+        <section id="pasang" style="margin-top:80px" data-reveal>
             <div class="sec-top">
-                <div><span class="kicker">PASANG SURUT &middot; BMKG MARITIM</span><h2 class="h2x">Kapan air laut naik?</h2></div>
-                <div style="text-align:right"><div class="small muted" id="tday">Hari ini</div><div class="big-t" id="tv">0,00 m</div></div>
-            </div>
-            <div class="tc">
-                <svg id="tide" viewBox="0 0 720 240" preserveAspectRatio="none" role="img" aria-label="Grafik pasang surut hari ini"></svg>
-                <div class="row between xs" style="color:#94A3B8;margin-top:6px"><span>00.00</span><span>06.00</span><span>12.00</span><span>18.00</span><span>24.00</span></div>
-                <input type="range" class="cw" id="tslide" min="0" max="95" step="1" value="48" style="margin-top:16px" aria-label="Geser waktu pada grafik pasang surut">
-                <div class="row wrapx" style="gap:18px;margin-top:14px;font-size:13px;color:#CBD5E1">
-                    <span class="row" style="gap:8px"><i style="width:18px;border-top:2px dashed #E5484D"></i>Batas rob 1,0 m (air masuk permukiman rendah)</span>
-                    <span class="row" style="gap:6px"><i data-lucide="moon" style="width:14px;color:#FF8A63"></i>Purnama &amp; bulan baru: pasang lebih tinggi</span>
+                <div>
+                    <span class="kicker">PASANG SURUT &middot; BMKG MARITIM</span>
+                    <h2 class="h2x">Informasi Pasang Surut Pesisir</h2>
                 </div>
             </div>
-        </section>
-
-        <section id="bulanan" style="margin-top:100px">
-            <span class="kicker">PREDIKSI 30 HARI</span>
-            <h2 class="h2x" style="margin-bottom:28px">Kalender risiko rob.</h2>
-            <div class="cal-w">
-                <div class="calc">
-                    <div class="calh"><span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span><span>Sab</span><span>Min</span></div>
-                    <div class="cal" id="cal"></div>
-                    <div class="row wrapx xs" style="gap:16px;margin-top:14px;font-weight:700;color:var(--s-600)">
-                        <span class="row" style="gap:6px"><i class="cal-sw" style="background:#F1F5F9;box-shadow:inset 0 0 0 1px #E2E8F0"></i>Rendah</span>
-                        <span class="row" style="gap:6px"><i class="cal-sw" style="background:#FFD3C2"></i>Sedang</span>
-                        <span class="row" style="gap:6px"><i class="cal-sw" style="background:#FF6A3D"></i>Tinggi</span>
-                        <span class="row" style="gap:6px"><i data-lucide="moon" style="width:12px"></i>Purnama / bulan baru</span>
-                    </div>
-                </div>
-                <div class="pick" id="dday"></div>
+            <div class="card flat">
+                <p class="small muted">
+                    Data pasang surut maritim belum tersedia secara otomatis di sistem saat ini. Silakan rujuk kanal resmi
+                    <a href="{{ $maritimBmkgUrl }}" target="_blank" rel="noopener noreferrer" style="color:var(--coral-dark);font-weight:700;text-decoration:underline">BMKG Maritim</a>
+                    untuk informasi tinggi gelombang dan potensi banjir pesisir (rob) terkini.
+                </p>
             </div>
-        </section>
-
-        <section style="margin-top:100px" data-reveal>
-            <span class="kicker">PRAKIRAAN MUSIM</span>
-            <h2 class="h2x" style="margin-bottom:28px">Tiga bulan ke depan.</h2>
-            <div class="grid-s" id="season"></div>
-            <p class="xs muted row" style="gap:8px;margin-top:20px"><i data-lucide="info" style="width:14px"></i>Prototipe: angka di halaman ini simulasi. Saat produksi diisi dari API prakiraan cuaca BMKG dan data pasang surut BMKG Maritim.</p>
+            <p class="xs muted row" style="gap:8px;margin-top:20px">
+                <i data-lucide="info" style="width:14px"></i>
+                <span>
+                    Sumber data prakiraan cuaca: <a href="{{ $sumberBmkgUrl }}" target="_blank" rel="noopener noreferrer" style="text-decoration:underline;font-weight:700">Badan Meteorologi, Klimatologi, dan Geofisika (BMKG)</a>.
+                    Ditampilkan apa adanya tanpa prediksi atau peringatan dini buatan ALIR.
+                </span>
+            </p>
         </section>
     </div>
 </div>
 @endsection
 
 @push('data')
-    <script type="application/json" id="cuaca-config">{!! json_encode(['lokasi' => $lokasi, 'ringkasan' => $ringkasan], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
+    <script type="application/json" id="cuaca-config">{!! json_encode(['wilayah' => $wilayahCuaca, 'maritim_url' => $maritimBmkgUrl], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
 @endpush
