@@ -58,6 +58,11 @@ class Penugasan extends Model
             if ($penugasan->wasRecentlyCreated || $penugasan->wasChanged('stage')) {
                 $penugasan->laporanBanjir->sinkronStatusPenanganan();
             }
+            Cache::forget('admin.sidebar.penugasan_count');
+        });
+
+        static::deleted(function () {
+            Cache::forget('admin.sidebar.penugasan_count');
         });
     }
 

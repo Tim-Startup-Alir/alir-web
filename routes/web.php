@@ -9,6 +9,7 @@ use App\Http\Controllers\Admin\KonfirmasiLapanganController as AdminKonfirmasiLa
 use App\Http\Controllers\Admin\KontenEdukasiController as AdminKontenEdukasiController;
 use App\Http\Controllers\Admin\PenugasanRelawanController as AdminPenugasanRelawanController;
 use App\Http\Controllers\Admin\PetaLaporanController;
+use App\Http\Controllers\Admin\VerifikasiLaporanController;
 use App\Http\Controllers\Admin\WilayahController as AdminWilayahController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\EmailVerificationController;
@@ -105,15 +106,6 @@ Route::prefix('admin')
     ->group(function () {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
 
-        // F-05 Rekomendasi dan penugasan relawan
-        Route::get('penugasan-relawan', [AdminPenugasanRelawanController::class, 'index'])->name('penugasan.index');
-        Route::post('laporan/{laporan}/penugasan', [AdminPenugasanRelawanController::class, 'store'])->name('penugasan.store');
-        Route::get('penugasan/{penugasan}', [AdminPenugasanRelawanController::class, 'show'])->name('penugasan.show');
-        Route::patch('penugasan/{penugasan}', [AdminPenugasanRelawanController::class, 'update'])->name('penugasan.update');
-        Route::delete('penugasan/{penugasan}', [AdminPenugasanRelawanController::class, 'destroy'])->name('penugasan.destroy');
-        Route::post('penugasan/{penugasan}/batalkan', [AdminPenugasanRelawanController::class, 'batalkan'])->name('penugasan.batalkan');
-        Route::post('penugasan/{penugasan}/alihkan', [AdminPenugasanRelawanController::class, 'alihkan'])->name('penugasan.alihkan');
-
         // F-02 & F-03 Pelaporan dan Pemetaan Titik Banjir
         Route::get('laporan/cari', CariLaporanController::class)->name('laporan.cari');
         Route::get('peta-laporan', [PetaLaporanController::class, 'index'])->name('peta-laporan.index');
@@ -152,6 +144,21 @@ Route::prefix('admin')
             ->parameters(['edukasi' => 'konten'])
             ->except(['show']);
         Route::patch('edukasi/{konten}/status', [AdminKontenEdukasiController::class, 'status'])->name('edukasi.status');
+        // F-04 Verifikasi Laporan (PBI-010, PBI-011, PBI-012)
+        Route::get('laporan/verifikasi', [VerifikasiLaporanController::class, 'index'])->name('laporan.verifikasi.index');
+        Route::get('laporan/verifikasi/{laporan}', [VerifikasiLaporanController::class, 'show'])->name('laporan.verifikasi.show');
+        Route::post('laporan/{laporan}/valid', [VerifikasiLaporanController::class, 'valid'])->middleware('throttle:30,1')->name('laporan.valid');
+        Route::post('laporan/{laporan}/tolak', [VerifikasiLaporanController::class, 'tidakValid'])->middleware('throttle:30,1')->name('laporan.tolak');
+        Route::post('laporan/{laporan}/duplikat', [VerifikasiLaporanController::class, 'duplikat'])->middleware('throttle:30,1')->name('laporan.duplikat');
+
+        // F-05 Rekomendasi dan penugasan relawan
+        Route::get('penugasan-relawan', [AdminPenugasanRelawanController::class, 'index'])->name('penugasan.index');
+        Route::post('laporan/{laporan}/penugasan', [AdminPenugasanRelawanController::class, 'store'])->name('penugasan.store');
+        Route::get('penugasan/{penugasan}', [AdminPenugasanRelawanController::class, 'show'])->name('penugasan.show');
+        Route::patch('penugasan/{penugasan}', [AdminPenugasanRelawanController::class, 'update'])->name('penugasan.update');
+        Route::delete('penugasan/{penugasan}', [AdminPenugasanRelawanController::class, 'destroy'])->name('penugasan.destroy');
+        Route::post('penugasan/{penugasan}/batalkan', [AdminPenugasanRelawanController::class, 'batalkan'])->name('penugasan.batalkan');
+        Route::post('penugasan/{penugasan}/alihkan', [AdminPenugasanRelawanController::class, 'alihkan'])->name('penugasan.alihkan');
     });
 
 Route::prefix('komunitas')
