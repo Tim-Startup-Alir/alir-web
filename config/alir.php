@@ -82,6 +82,11 @@ return [
         'per_halaman' => (int) env('ALIR_DASHBOARD_PER_HALAMAN', 10),
     ],
 
+    'ekspor' => [
+        'batas_per_menit' => (int) env('ALIR_EKSPOR_PER_MENIT', 10),
+        'baris_maks_pdf' => (int) env('ALIR_EKSPOR_BARIS_MAKS_PDF', 500),
+    ],
+
     // FR-14: batas minimum nominal donasi (rupiah); donasi hanya lewat wishlist
     'donasi' => [
         'nominal_minimum' => (int) env('ALIR_DONASI_MINIMUM', 10000),

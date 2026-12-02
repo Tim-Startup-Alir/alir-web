@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\CariLaporanController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\DokumentasiController as AdminDokumentasiController;
+use App\Http\Controllers\Admin\ExportLaporanController as AdminExportLaporanController;
 use App\Http\Controllers\Admin\JadwalKesiapsiagaanController as AdminJadwalController;
 use App\Http\Controllers\Admin\KomunitasController as AdminKomunitasController;
 use App\Http\Controllers\Admin\KonfirmasiLapanganController as AdminKonfirmasiLapanganController;
@@ -18,10 +19,11 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisteredKomunitasController;
 use App\Http\Controllers\Komunitas\DashboardController as KomunitasDashboardController;
 use App\Http\Controllers\Komunitas\DokumentasiController as KomunitasDokumentasiController;
+use App\Http\Controllers\Komunitas\ExportLaporanController as KomunitasExportLaporanController;
 use App\Http\Controllers\Komunitas\JadwalKesiapsiagaanController as KomunitasJadwalController;
 use App\Http\Controllers\Komunitas\KonfirmasiLapanganController as KomunitasKonfirmasiLapanganController;
-use App\Http\Controllers\LacakLaporanController;
 use App\Http\Controllers\Komunitas\PenugasanRelawanController as KomunitasPenugasanRelawanController;
+use App\Http\Controllers\LacakLaporanController;
 use App\Http\Controllers\LaporanBanjirController;
 use App\Http\Controllers\ProfilKomunitasController;
 use App\Http\Controllers\Publik\CuacaController;
@@ -105,6 +107,7 @@ Route::prefix('admin')
     ->middleware(['auth', 'active', 'password.changed', 'role:admin'])
     ->group(function () {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+        Route::get('ekspor-laporan', AdminExportLaporanController::class)->middleware('throttle:ekspor-laporan')->name('ekspor.laporan');
 
         // F-02 & F-03 Pelaporan dan Pemetaan Titik Banjir
         Route::get('laporan/cari', CariLaporanController::class)->name('laporan.cari');
@@ -166,6 +169,7 @@ Route::prefix('komunitas')
     ->middleware(['auth', 'active', 'verified', 'password.changed', 'role:komunitas_relawan'])
     ->group(function () {
         Route::get('/', [KomunitasDashboardController::class, 'index'])->name('dashboard');
+        Route::get('ekspor-laporan', KomunitasExportLaporanController::class)->middleware('throttle:ekspor-laporan')->name('ekspor.laporan');
 
         Route::get('konfirmasi-lapangan', [KomunitasKonfirmasiLapanganController::class, 'index'])->name('konfirmasi.index');
         Route::get('konfirmasi-lapangan/{laporan}', [KomunitasKonfirmasiLapanganController::class, 'show'])->name('konfirmasi.show');

@@ -22,3 +22,24 @@ function buatGrafik(id, tipe) {
 
 buatGrafik('grafik-status-laporan', 'bar');
 buatGrafik('grafik-stage-penugasan', 'doughnut');
+
+const pilihModulEkspor = document.querySelector('[data-export-modul]');
+const tautanEkspor = [...document.querySelectorAll('[data-export-link]')];
+
+function perbaruiTautanEkspor() {
+    if (!pilihModulEkspor) return;
+
+    tautanEkspor.forEach((tautan) => {
+        const url = new URL(tautan.href, window.location.origin);
+        url.searchParams.set('modul', pilihModulEkspor.value);
+        url.searchParams.set('format', tautan.dataset.format);
+        tautan.href = url.toString();
+    });
+}
+
+pilihModulEkspor?.addEventListener('change', perbaruiTautanEkspor);
+tautanEkspor.forEach((tautan) => tautan.addEventListener('click', () => {
+    const indikator = document.querySelector('[data-export-loading]');
+    if (indikator) indikator.hidden = false;
+    tautan.setAttribute('aria-disabled', 'true');
+}));

@@ -31,8 +31,16 @@
     </form>
     <div class="row wrapx mt-4">
         @if (\Illuminate\Support\Facades\Route::has($routePrefix.'.ekspor.laporan'))
-            <a class="btn btn-ghost" href="{{ route($routePrefix.'.ekspor.laporan', $filterAktif) }}">Ekspor PDF</a>
-            <a class="btn btn-ghost" href="{{ route($routePrefix.'.ekspor.laporan', array_merge($filterAktif, ['format' => 'excel'])) }}">Ekspor Excel</a>
+            <label>Modul ekspor
+                <select class="input" dusk="export-modul" data-export-modul>
+                    <option value="laporan_banjir">Laporan banjir</option>
+                    <option value="penugasan">Penugasan</option>
+                    <option value="logistik">Logistik</option>
+                </select>
+            </label>
+            <a class="btn btn-ghost" dusk="export-pdf" data-export-link data-format="pdf" href="{{ route($routePrefix.'.ekspor.laporan', array_merge($filterAktif, ['modul' => 'laporan_banjir', 'format' => 'pdf'])) }}">Ekspor PDF</a>
+            <a class="btn btn-ghost" dusk="export-excel" data-export-link data-format="xlsx" href="{{ route($routePrefix.'.ekspor.laporan', array_merge($filterAktif, ['modul' => 'laporan_banjir', 'format' => 'xlsx'])) }}">Ekspor Excel</a>
+            <span class="muted" data-export-loading hidden>Menyiapkan berkas...</span>
         @endif
     </div>
 </div>
