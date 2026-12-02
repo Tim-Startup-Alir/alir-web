@@ -85,7 +85,7 @@ class BmkgCuacaService
             return null;
         }
 
-        $sekarang = now();
+        $sekarang = CarbonImmutable::now('UTC');
 
         foreach ($entries as $idx => $item) {
             Cuaca::updateOrCreate(
@@ -200,7 +200,7 @@ class BmkgCuacaService
                 }
 
                 try {
-                    $waktu = CarbonImmutable::parse($waktuMentah, 'Asia/Jakarta');
+                    $waktu = CarbonImmutable::parse($waktuMentah, 'Asia/Jakarta')->setTimezone('Asia/Jakarta');
                 } catch (Throwable) {
                     continue;
                 }
@@ -238,17 +238,25 @@ class BmkgCuacaService
             return null;
         }
 
-        $diambilPada = $rows->max('diambil_pada') ?? now();
-        $entries = $rows->map(fn (Cuaca $c): array => [
-            'waktu_data' => CarbonImmutable::parse($c->waktu_data, 'Asia/Jakarta'),
-            'suhu_c' => $c->suhu_c !== null ? (float) $c->suhu_c : null,
-            'kelembaban' => $c->kelembaban,
-            'kondisi' => $c->kondisi ?? 'Tidak diketahui',
-            'curah_hujan_mm' => $c->curah_hujan_mm !== null ? (float) $c->curah_hujan_mm : null,
-            'kecepatan_angin_kmh' => $c->kecepatan_angin_kmh !== null ? (float) $c->kecepatan_angin_kmh : null,
-        ]);
+        $diambilPada = $rows->max('diambil_pada') ?? CarbonImmutable::now('UTC');
+        $entries = $rows->map(function (Cuaca $c): array {
+            $rawWaktu = $c->getRawOriginal('waktu_data') ?? $c->waktu_data?->format('Y-m-d H:i:s');
 
-        return $this->formatKeluaran($wilayah, $entries, CarbonImmutable::parse($diambilPada, 'Asia/Jakarta'), $cadangan);
+            return [
+                'waktu_data' => CarbonImmutable::parse((string) $rawWaktu, 'Asia/Jakarta'),
+                'suhu_c' => $c->suhu_c !== null ? (float) $c->suhu_c : null,
+                'kelembaban' => $c->kelembaban,
+                'kondisi' => $c->kondisi ?? 'Tidak diketahui',
+                'curah_hujan_mm' => $c->curah_hujan_mm !== null ? (float) $c->curah_hujan_mm : null,
+                'kecepatan_angin_kmh' => $c->kecepatan_angin_kmh !== null ? (float) $c->kecepatan_angin_kmh : null,
+            ];
+        });
+
+        $diambilUtc = $diambilPada instanceof \DateTimeInterface
+            ? CarbonImmutable::instance($diambilPada)
+            : CarbonImmutable::parse((string) $diambilPada, config('app.timezone', 'UTC'));
+
+        return $this->formatKeluaran($wilayah, $entries, $diambilUtc, $cadangan);
     }
 
     /**
@@ -292,7 +300,11 @@ class BmkgCuacaService
             ->values()
             ->all();
 
-        $diambilCarbon = CarbonImmutable::parse($diambilPada, 'Asia/Jakarta')->locale('id');
+        $diambilCarbon = ($diambilPada instanceof \DateTimeInterface
+            ? CarbonImmutable::instance($diambilPada)
+            : CarbonImmutable::parse((string) $diambilPada, config('app.timezone', 'UTC')))
+            ->setTimezone('Asia/Jakarta')
+            ->locale('id');
 
         return [
             'wilayah_id' => $wilayah->id,
@@ -302,7 +314,7 @@ class BmkgCuacaService
             'tersedia' => true,
             'cadangan' => $cadangan,
             'diambil_pada' => $diambilCarbon->toIso8601String(),
-            'diperbarui_label' => $diambilCarbon->format('d M Y, H.i').' WIB',
+            'diperbarui_label' => $diambilCarbon->translatedFormat('d M Y, H.i').' WIB',
             'terkini' => [
                 'suhu_c' => $terdekat['suhu_c'] !== null ? (int) round((float) $terdekat['suhu_c']) : null,
                 'kelembaban' => $terdekat['kelembaban'],
