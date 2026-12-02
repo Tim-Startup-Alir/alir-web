@@ -81,4 +81,25 @@ return [
         'nominal_minimum' => (int) env('ALIR_DONASI_MINIMUM', 10000),
     ],
 
+    // FR-29: batas radius layanan posko komunitas relawan (meter)
+    'posko' => [
+        'radius_min_m' => (int) env('ALIR_POSKO_RADIUS_MIN_M', 100),
+        'radius_max_m' => (int) env('ALIR_POSKO_RADIUS_MAX_M', 10000),
+    ],
+
+    // F-09 Cuaca & Rob (BMKG): driver 'bmkg' atau 'fake' (untuk Dusk/pengujian terisolasi)
+    'cuaca' => [
+        'driver' => env('ALIR_CUACA_DRIVER', 'bmkg'),
+        'bmkg_url' => env('ALIR_BMKG_CUACA_URL', 'https://api.bmkg.go.id/publik/prakiraan-cuaca'),
+        'bmkg_maritim_url' => env('ALIR_BMKG_MARITIM_URL', 'https://maritim.bmkg.go.id/'),
+        'timeout_detik' => (int) env('ALIR_BMKG_TIMEOUT', 4),
+        'cache_menit' => (int) env('ALIR_CUACA_CACHE_MENIT', 180),
+    ],
+
+    // F-09 Peta Publik (NFR-12 / NFR-13)
+    'peta_publik' => [
+        'presisi_desimal' => (int) env('ALIR_PETA_PUBLIK_PRESISI', 3),
+        'batas_marker' => (int) env('ALIR_PETA_PUBLIK_BATAS', 300),
+    ],
+
 ];

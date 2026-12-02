@@ -42,5 +42,8 @@
 .ping-dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:inherit;animation:alirPing 1.8s ease-out infinite}
 .live-dot{animation:alirPulse 1.2s ease-in-out infinite}
 .bob{animation:cwFloat 4s ease-in-out infinite}
+.mk{position:relative;width:22px;height:22px}
+.mk i{position:absolute;inset:4px;border-radius:50%;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.mk b{position:absolute;inset:0;border-radius:50%;opacity:.5;animation:alirPing 1.8s ease-out infinite}
 
 .panel-anim>*{animation:panelUp .35s both}
