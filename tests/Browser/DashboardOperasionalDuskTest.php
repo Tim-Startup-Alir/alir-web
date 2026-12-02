@@ -43,8 +43,9 @@ test('dashboard operasional tampil untuk admin dan komunitas dengan filter dan g
             ->assertSeeIn('@jumlah-laporan', '2')->assertVisible('@filter-wilayah')
             ->assertVisible('@grafik-status')->assertVisible('@grafik-penugasan')
             ->select('@filter-wilayah', (string) $wilayah->id)
-            ->press('@filter-terapkan')->assertSeeIn('@jumlah-laporan', '1')
-            ->click('@filter-reset')->assertSeeIn('@jumlah-laporan', '2');
+            ->waitForReload(fn ($browser) => $browser->press('@filter-terapkan'))
+            ->assertSeeIn('@jumlah-laporan', '1')
+            ->clickAndWaitForReload('@filter-reset')->assertSeeIn('@jumlah-laporan', '2');
 
         $browser->loginAs($komunitas)->visit('/komunitas')
             ->assertVisible('@filter-wilayah')->assertSee('Penugasan aktif')

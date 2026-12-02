@@ -135,7 +135,7 @@ class DashboardOperasionalService
             ->selectRaw("SUM(CASE WHEN jenis = 'masuk' THEN jumlah ELSE -jumlah END) as stok_saat_ini")
             ->when($filter['date_from'], fn ($q, $date) => $q->whereDate('tanggal', '>=', $date))
             ->when($filter['date_to'], fn ($q, $date) => $q->whereDate('tanggal', '<=', $date))->groupBy('inventaris_id');
-        $batas = 'FLOOR(inventaris.stok_minimum * '.(int) config('alir.stok.persen_kritis').' / 100)';
+        $persenKritis = (int) config('alir.stok.persen_kritis');
 
         return DB::table('inventaris')->join('komunitas_relawan', 'komunitas_relawan.id', '=', 'inventaris.komunitas_relawan_id')
             ->leftJoinSub($mutasi, 'mutasi_ringkas', fn ($join) => $join->on('mutasi_ringkas.inventaris_id', '=', 'inventaris.id'))
@@ -143,7 +143,7 @@ class DashboardOperasionalService
             ->when($filter['wilayah_id'], fn ($q, $id) => $q->where('komunitas_relawan.wilayah_id', $id))
             ->select('inventaris.id', 'inventaris.nama_barang', 'inventaris.satuan', 'inventaris.stok_minimum', 'komunitas_relawan.nama as nama_komunitas')
             ->selectRaw('COALESCE(mutasi_ringkas.stok_saat_ini, 0) as stok_saat_ini')
-            ->selectRaw("CASE WHEN COALESCE(mutasi_ringkas.stok_saat_ini, 0) <= 0 OR COALESCE(mutasi_ringkas.stok_saat_ini, 0) <= {$batas} THEN 'kritis' WHEN COALESCE(mutasi_ringkas.stok_saat_ini, 0) <= inventaris.stok_minimum THEN 'menipis' ELSE 'aman' END as level");
+            ->selectRaw("CASE WHEN COALESCE(mutasi_ringkas.stok_saat_ini, 0) <= 0 OR COALESCE(mutasi_ringkas.stok_saat_ini, 0) * 100 <= inventaris.stok_minimum * {$persenKritis} THEN 'kritis' WHEN COALESCE(mutasi_ringkas.stok_saat_ini, 0) <= inventaris.stok_minimum THEN 'menipis' ELSE 'aman' END as level");
     }
 
     private function distribusiQuery(array $filter): Builder
