@@ -35,6 +35,13 @@
         <a href="{{ route('komunitas.dashboard') }}" class="{{ request()->routeIs('komunitas.dashboard') ? 'on' : '' }}">
             <i data-lucide="house"></i>Beranda
         </a>
+        @php($jumlahNotifikasiBelumDibaca = auth()->user()->unreadNotifications()->count())
+        <a href="{{ route('komunitas.notifikasi.index') }}" class="{{ request()->routeIs('komunitas.notifikasi.*') ? 'on' : '' }}" dusk="nav-notifikasi">
+            <i data-lucide="bell"></i>Notifikasi
+            @if ($jumlahNotifikasiBelumDibaca > 0)
+                <span class="tag amber" dusk="badge-notifikasi">{{ $jumlahNotifikasiBelumDibaca > 99 ? '99+' : $jumlahNotifikasiBelumDibaca }}</span>
+            @endif
+        </a>
         @if (Route::has('komunitas.profil.edit'))
             <a href="{{ route('komunitas.profil.edit') }}" class="{{ request()->routeIs('komunitas.profil.*') ? 'on' : '' }}">
                 <i data-lucide="map-pin"></i>Profil &amp; Posko

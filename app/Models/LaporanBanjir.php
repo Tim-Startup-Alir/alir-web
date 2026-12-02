@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 #[Table('laporan_banjir')]
 #[Fillable([
@@ -112,6 +113,11 @@ class LaporanBanjir extends Model
     public function kabarWhatsapp(): HasMany
     {
         return $this->hasMany(KabarWhatsapp::class);
+    }
+
+    public function kabarWhatsappTerakhir(): HasOne
+    {
+        return $this->hasOne(KabarWhatsapp::class)->latestOfMany('dikirim_pada');
     }
 
     /**

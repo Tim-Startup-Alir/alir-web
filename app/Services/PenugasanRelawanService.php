@@ -7,7 +7,10 @@ use App\Models\KomunitasRelawan;
 use App\Models\LaporanBanjir;
 use App\Models\Penugasan;
 use App\Models\User;
+use App\Notifications\PenugasanDiresponsAdminNotification;
+use App\Notifications\StatusPenangananNotification;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 
 class PenugasanRelawanService
@@ -228,7 +231,7 @@ class PenugasanRelawanService
 
     public function responKomunitas(Penugasan $penugasan, KomunitasRelawan $komunitas, string $stage, ?string $alasan): Penugasan
     {
-        return DB::transaction(function () use ($penugasan, $komunitas, $stage, $alasan): Penugasan {
+        $hasil = DB::transaction(function () use ($penugasan, $komunitas, $stage, $alasan): Penugasan {
             $laporan = LaporanBanjir::query()
                 ->lockForUpdate()
                 ->findOrFail($penugasan->laporan_banjir_id);
@@ -265,6 +268,11 @@ class PenugasanRelawanService
 
             return $terkunci->fresh(['laporanBanjir', 'komunitasRelawan']);
         });
+
+        $admins = User::query()->where('role', User::ROLE_ADMIN)->where('is_active', true)->get();
+        Notification::send($admins, new PenugasanDiresponsAdminNotification($hasil));
+
+        return $hasil;
     }
 
     public function perbaruiProgresKomunitas(
@@ -273,7 +281,7 @@ class PenugasanRelawanService
         string $stage,
         ?string $catatan
     ): Penugasan {
-        return DB::transaction(function () use ($penugasan, $komunitas, $stage, $catatan): Penugasan {
+        $hasil = DB::transaction(function () use ($penugasan, $komunitas, $stage, $catatan): Penugasan {
             $laporan = LaporanBanjir::query()
                 ->lockForUpdate()
                 ->findOrFail($penugasan->laporan_banjir_id);
@@ -304,6 +312,11 @@ class PenugasanRelawanService
 
             return $terkunci->fresh(['laporanBanjir', 'komunitasRelawan']);
         });
+
+        $admins = User::query()->where('role', User::ROLE_ADMIN)->where('is_active', true)->get();
+        Notification::send($admins, new StatusPenangananNotification($hasil));
+
+        return $hasil;
     }
 
     private function buatDalamTransaksi(

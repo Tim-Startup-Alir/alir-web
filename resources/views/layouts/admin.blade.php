@@ -31,6 +31,31 @@
             <i data-lucide="layout-dashboard"></i>Ringkasan
         </a>
 
+        @php
+            $jumlahNotifikasiBelumDibaca = auth()->user()->unreadNotifications()->count();
+            $jumlahKabarBelumDikabari = \Illuminate\Support\Facades\Cache::remember('admin.sidebar.kabar_count', 30, function () {
+                return \App\Models\LaporanBanjir::query()
+                    ->where('setuju_dihubungi', true)
+                    ->where('sudah_dikabari', false)
+                    ->count();
+            });
+        @endphp
+        <a href="{{ route('admin.notifikasi.index') }}" class="{{ request()->routeIs('admin.notifikasi.*') ? 'on' : '' }}" dusk="nav-notifikasi">
+            <i data-lucide="bell"></i>Notifikasi
+            @if ($jumlahNotifikasiBelumDibaca > 0)
+                <span class="badge" dusk="badge-notifikasi">{{ $jumlahNotifikasiBelumDibaca > 99 ? '99+' : $jumlahNotifikasiBelumDibaca }}</span>
+            @endif
+        </a>
+        <a href="{{ route('admin.kabar-whatsapp.index') }}" class="{{ request()->routeIs('admin.kabar-whatsapp.*') ? 'on' : '' }}" dusk="nav-kabar-whatsapp">
+            <i data-lucide="message-circle"></i>Kabar WhatsApp
+            @if ($jumlahKabarBelumDikabari > 0)
+                <span class="badge" dusk="badge-kabar-whatsapp">{{ $jumlahKabarBelumDikabari > 99 ? '99+' : $jumlahKabarBelumDikabari }}</span>
+            @endif
+        </a>
+        <a href="{{ route('admin.template-whatsapp.index') }}" class="{{ request()->routeIs('admin.template-whatsapp.*') ? 'on' : '' }}" dusk="nav-template-whatsapp">
+            <i data-lucide="file-text"></i>Template WhatsApp
+        </a>
+
         {{-- F-02, F-03, F-04 & F-05 Grup Laporan --}}
         @php
             $laporanGroupActive = request()->routeIs('admin.laporan.*', 'admin.peta-laporan.*', 'admin.penugasan.*');
