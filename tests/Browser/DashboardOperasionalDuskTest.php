@@ -27,6 +27,9 @@ test('dashboard operasional tampil untuk admin dan komunitas dengan filter dan g
     $laporan = LaporanBanjirFactory::new()->create(['wilayah_id' => $wilayah->id, 'status' => 'menunggu_verifikasi']);
     $wilayahLain = Wilayah::where('id', '!=', $wilayah->id)->firstOrFail();
     LaporanBanjirFactory::new()->create(['wilayah_id' => $wilayahLain->id, 'status' => 'menunggu_verifikasi']);
+    foreach (range(1, 11) as $_) {
+        LaporanBanjirFactory::new()->create(['wilayah_id' => $wilayah->id, 'status' => 'menunggu_verifikasi']);
+    }
     Penugasan::create([
         'laporan_banjir_id' => $laporan->id,
         'komunitas_relawan_id' => $profil->id,
@@ -40,15 +43,20 @@ test('dashboard operasional tampil untuk admin dan komunitas dengan filter dan g
     $dusk->browse(function (Browser $browser) use ($admin, $komunitas, $wilayah) {
         $browser->loginAs($admin)->assertAuthenticatedAs($admin)->visit('/admin');
         $browser->assertSee('Ringkasan Operasional')->assertSee('Status laporan')
-            ->assertSeeIn('@jumlah-laporan', '2')->assertVisible('@filter-wilayah')
+            ->assertSeeIn('@jumlah-laporan', '13')->assertVisible('@filter-wilayah')
             ->assertVisible('@grafik-status')->assertVisible('@grafik-penugasan')
             ->select('@filter-wilayah', (string) $wilayah->id)
             ->waitForReload(fn ($browser) => $browser->press('@filter-terapkan'))
-            ->assertSeeIn('@jumlah-laporan', '1')
-            ->clickAndWaitForReload('@filter-reset')->assertSeeIn('@jumlah-laporan', '2');
+            ->assertSeeIn('@jumlah-laporan', '12')
+            ->waitForReload(fn ($browser) => $browser->clickLink('2'))
+            ->assertQueryStringHas('page_laporan', '2')
+            ->clickAndWaitForReload('@filter-reset')->assertSeeIn('@jumlah-laporan', '13');
 
         $browser->loginAs($komunitas)->visit('/komunitas')
             ->assertVisible('@filter-wilayah')->assertSee('Penugasan aktif')
-            ->assertMissing('@filter-komunitas');
+            ->assertMissing('@filter-komunitas')->assertSeeIn('@jumlah-laporan', '1')
+            ->select('@filter-wilayah', (string) $wilayah->id)
+            ->waitForReload(fn ($browser) => $browser->press('@filter-terapkan'))
+            ->assertSeeIn('@jumlah-laporan', '1');
     });
 });

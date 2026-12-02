@@ -43,6 +43,14 @@
     <article class="stat hov"><span class="ic" style="background:var(--amber-tint);color:var(--amber-ink)"><i data-lucide="package-alert"></i></span><b dusk="peringatan-stok">{{ $ringkasan['inventaris']['jumlah']['menipis'] + $ringkasan['inventaris']['jumlah']['kritis'] }}</b><span>Peringatan stok</span></article>
 </div>
 
+@php
+    $tahapPenugasan = array_keys($ringkasan['penugasan']['stage']);
+    $labelTahapPenugasan = array_combine(
+        $tahapPenugasan,
+        array_map(fn ($tahap) => ucfirst(str_replace('_', ' ', $tahap)), $tahapPenugasan),
+    );
+@endphp
+
 <div class="grid-alir g2 mb-4">
     <section class="card" aria-labelledby="grafik-status-title">
         <h3 id="grafik-status-title">Distribusi Status Laporan</h3>
@@ -52,8 +60,8 @@
     </section>
     <section class="card" aria-labelledby="grafik-stage-title">
         <h3 id="grafik-stage-title">Distribusi Tahap Penugasan</h3>
-        <canvas id="grafik-stage-penugasan" role="img" aria-label="Grafik donat distribusi tahap penugasan" data-values='@json(array_values($ringkasan["penugasan"]["stage"]))' data-labels='@json(array_keys($ringkasan["penugasan"]["stage"]))' dusk="grafik-penugasan"></canvas>
-        <table class="tbl mt-3"><caption class="sr-only">Ringkasan jumlah penugasan per tahap</caption><tbody>@foreach ($ringkasan['penugasan']['stage'] as $stage => $jumlah)<tr><th>{{ ucfirst(str_replace('_', ' ', $stage)) }}</th><td>{{ $jumlah }}</td></tr>@endforeach</tbody></table>
+        <canvas id="grafik-stage-penugasan" role="img" aria-label="Grafik donat distribusi tahap penugasan" data-values='@json(array_values($ringkasan["penugasan"]["stage"]))' data-labels='@json(array_values($labelTahapPenugasan))' dusk="grafik-penugasan"></canvas>
+        <table class="tbl mt-3"><caption class="sr-only">Ringkasan jumlah penugasan per tahap</caption><tbody>@foreach ($ringkasan['penugasan']['stage'] as $stage => $jumlah)<tr><th>{{ $labelTahapPenugasan[$stage] }}</th><td>{{ $jumlah }}</td></tr>@endforeach</tbody></table>
         @if (array_sum($ringkasan['penugasan']['stage']) === 0)<p class="empty">Belum ada data.</p>@endif
     </section>
 </div>
