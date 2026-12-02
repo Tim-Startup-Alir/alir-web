@@ -31,7 +31,7 @@
             <i data-lucide="layout-dashboard"></i>Ringkasan
         </a>
 
-        {{-- F-03 & F-04 Grup Laporan --}}
+        {{-- F-02, F-03, F-04 & F-05 Grup Laporan --}}
         @php
             $laporanGroupActive = request()->routeIs('admin.laporan.*', 'admin.peta-laporan.*', 'admin.penugasan.*');
             $verifikasiCount = \Illuminate\Support\Facades\Cache::remember('admin.sidebar.verifikasi_count', 30, function () {
@@ -42,6 +42,8 @@
                     ->whereDoesntHave('penugasan', fn ($q) => $q->whereNotIn('stage', ['ditolak', 'dibatalkan']))
                     ->count();
             });
+            $laporanBaruBelumDibaca = auth()->user()->unreadNotifications()
+                ->where('type', \App\Notifications\LaporanBaruAdminNotification::class)->count();
             $totalLaporanBadge = $verifikasiCount + $penugasanCount;
             $formatBadge = fn (int $n): string => $n > 99 ? '99+' : (string) $n;
         @endphp
@@ -60,14 +62,20 @@
                         <span class="badge badge-navy" dusk="nav-verifikasi-badge">{{ $formatBadge($verifikasiCount) }}</span>
                     @endif
                 </a>
-                <a href="{{ Route::has('admin.penugasan.index') ? route('admin.penugasan.index') : '#' }}" class="{{ request()->routeIs('admin.penugasan.*') ? 'on' : '' }}" dusk="nav-penugasan">
-                    <i data-lucide="git-branch"></i>Penugasan
+                <a href="{{ Route::has('admin.penugasan.index') ? route('admin.penugasan.index') : '#' }}" class="{{ request()->routeIs('admin.penugasan.*') ? 'on' : '' }}" dusk="nav-penugasan" aria-label="Penugasan Relawan, {{ $penugasanCount }} laporan belum ditugaskan">
+                    <i data-lucide="git-branch"></i>Penugasan Relawan
                     @if ($penugasanCount > 0)
                         <span class="badge badge-yellow" dusk="nav-penugasan-badge">{{ $formatBadge($penugasanCount) }}</span>
                     @endif
                 </a>
                 <a href="{{ route('admin.peta-laporan.index') }}" class="{{ request()->routeIs('admin.peta-laporan.*') ? 'on' : '' }}" dusk="nav-peta-laporan">
                     <i data-lucide="map"></i>Peta Laporan
+                </a>
+                <a href="{{ route('admin.laporan.cari') }}" class="{{ request()->routeIs('admin.laporan.cari') ? 'on' : '' }}" dusk="menu-cari-laporan">
+                    <i data-lucide="search"></i>Cari Kode Laporan
+                    @if ($laporanBaruBelumDibaca > 0)
+                        <span class="badge">{{ $laporanBaruBelumDibaca }}</span>
+                    @endif
                 </a>
             </div></div>
         </div>

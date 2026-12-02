@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Attributes\Table;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Facades\Cache;
 
 #[Table('penugasan')]
 #[Fillable([
@@ -17,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 ])]
 class Penugasan extends Model
 {
+    use SoftDeletes;
     public const STAGE = ['menunggu', 'diterima', 'ditolak', 'menuju_lokasi', 'ditangani', 'selesai', 'dibatalkan'];
 
     /**
@@ -56,6 +59,11 @@ class Penugasan extends Model
             if ($penugasan->wasRecentlyCreated || $penugasan->wasChanged('stage')) {
                 $penugasan->laporanBanjir->sinkronStatusPenanganan();
             }
+            Cache::forget('admin.sidebar.penugasan_count');
+        });
+
+        static::deleted(function () {
+            Cache::forget('admin.sidebar.penugasan_count');
         });
     }
 
