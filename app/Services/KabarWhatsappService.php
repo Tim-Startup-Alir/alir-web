@@ -66,21 +66,28 @@ class KabarWhatsappService
             }
 
             $nomor = $this->nomorInternasional((string) $terkunci->nomor_wa_pelapor);
-            $kabar = KabarWhatsapp::query()->create([
+            $kabar = KabarWhatsapp::query()
+                ->where('laporan_banjir_id', $terkunci->id)
+                ->where('status_laporan', $terkunci->status)
+                ->where('status_pengiriman', KabarWhatsapp::STATUS_MENUNGGU_KONFIRMASI)
+                ->lockForUpdate()
+                ->first() ?? new KabarWhatsapp;
+            $kabar->fill([
                 'laporan_banjir_id' => $terkunci->id,
                 'template_whatsapp_id' => $template->id,
                 'dikirim_oleh' => $admin->id,
                 'status_laporan' => $terkunci->status,
                 'nomor_tujuan' => $nomor,
                 'pesan' => $pesan,
-                'dikirim_pada' => now(),
-            ]);
-            $terkunci->update(['sudah_dikabari' => true]);
+                'status_pengiriman' => KabarWhatsapp::STATUS_MENUNGGU_KONFIRMASI,
+                'dibuka_pada' => now(),
+                'dikirim_pada' => null,
+            ])->save();
 
             AuditLog::catat(
-                'kabar_whatsapp.kirim',
+                'kabar_whatsapp.link_dibuka',
                 $terkunci,
-                "Kabar WhatsApp laporan {$terkunci->kode_pelacakan} dikirim untuk status {$terkunci->status}; log #{$kabar->id}.",
+                "Tautan WhatsApp laporan {$terkunci->kode_pelacakan} dibuka untuk status {$terkunci->status}; log #{$kabar->id}.",
                 $admin,
             );
 
@@ -90,8 +97,42 @@ class KabarWhatsappService
             ];
         });
 
+        return $hasil;
+    }
+
+    public function konfirmasiTerkirim(KabarWhatsapp $kabar, User $admin): KabarWhatsapp
+    {
+        $kabar = DB::transaction(function () use ($kabar, $admin): KabarWhatsapp {
+            $terkunci = KabarWhatsapp::query()->lockForUpdate()->findOrFail($kabar->id);
+            $laporan = LaporanBanjir::query()->lockForUpdate()->findOrFail($terkunci->laporan_banjir_id);
+
+            if ($terkunci->status_pengiriman !== KabarWhatsapp::STATUS_MENUNGGU_KONFIRMASI) {
+                throw new DomainException('Kabar ini tidak menunggu konfirmasi.');
+            }
+            if (! $laporan->setuju_dihubungi) {
+                throw new DomainException('Pelapor tidak menyetujui untuk dihubungi melalui WhatsApp.');
+            }
+            if ($terkunci->status_laporan !== $laporan->status) {
+                throw new DomainException('Status laporan berubah setelah tautan dibuka. Buat kabar baru untuk status terbaru.');
+            }
+
+            $terkunci->update([
+                'status_pengiriman' => KabarWhatsapp::STATUS_TERKIRIM,
+                'dikirim_pada' => now(),
+            ]);
+            $laporan->update(['sudah_dikabari' => true]);
+            AuditLog::catat(
+                'kabar_whatsapp.terkonfirmasi',
+                $laporan,
+                "Admin mengonfirmasi kabar WhatsApp laporan {$laporan->kode_pelacakan}; log #{$terkunci->id}.",
+                $admin,
+            );
+
+            return $terkunci->fresh();
+        });
+
         Cache::forget('admin.sidebar.kabar_count');
 
-        return $hasil;
+        return $kabar;
     }
 }

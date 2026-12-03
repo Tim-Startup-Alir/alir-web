@@ -47,11 +47,26 @@
             @forelse ($riwayat as $kabar)
                 <article class="border-b border-slate-200 py-3" dusk="riwayat-kabar-{{ $kabar->id }}">
                     <p class="font-bold">{{ \App\Enums\StatusLaporan::labelDari($kabar->status_laporan) }}</p>
-                    <p class="xs muted">{{ $kabar->dikirim_pada?->format('d-m-Y H:i') }} · {{ $kabar->pengirim?->name ?? 'Admin' }}</p>
+                    <p class="xs muted">
+                        @if ($kabar->status_pengiriman === 'terkirim')
+                            Terkirim · {{ $kabar->dikirim_pada?->format('d-m-Y H:i') }}
+                        @elseif ($kabar->status_laporan !== $laporan->status)
+                            Tidak berlaku · status laporan berubah setelah tautan dibuka
+                        @else
+                            Menunggu Konfirmasi · tautan dibuka {{ $kabar->dibuka_pada?->format('d-m-Y H:i') }}
+                        @endif
+                        · {{ $kabar->pengirim?->name ?? 'Admin' }}
+                    </p>
+                    @if ($kabar->status_pengiriman === 'menunggu_konfirmasi' && $kabar->status_laporan === $laporan->status && $laporan->setuju_dihubungi)
+                        <form method="POST" action="{{ route('admin.kabar-whatsapp.konfirmasi', $kabar) }}" class="mt-2">
+                            @csrf
+                            <button class="btn btn-ghost btn-sm" type="submit" dusk="konfirmasi-terkirim-{{ $kabar->id }}">Konfirmasi Terkirim</button>
+                        </form>
+                    @endif
                     <p class="mt-2 whitespace-pre-line">{{ $kabar->pesan }}</p>
                 </article>
             @empty
-                <div class="empty" dusk="riwayat-kabar-kosong">Belum ada kabar terkirim.</div>
+                <div class="empty" dusk="riwayat-kabar-kosong">Belum ada kabar.</div>
             @endforelse
         </section>
     </div>
@@ -59,15 +74,11 @@
 
 @push('scripts')
 <script>
-    const formKabar = document.getElementById('form-kirim-kabar');
     const isiPesanKabar = document.getElementById('pesan-kabar');
     const hitungPesanKabar = document.getElementById('hitung-pesan');
 
     isiPesanKabar?.addEventListener('input', () => {
         hitungPesanKabar.textContent = String(isiPesanKabar.value.length);
-    });
-    formKabar?.addEventListener('submit', () => {
-        window.setTimeout(() => window.location.reload(), 1800);
     });
 </script>
 @endpush

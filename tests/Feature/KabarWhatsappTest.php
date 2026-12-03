@@ -62,7 +62,7 @@ test('pesan memakai template status dan melaporkan template yang hilang', functi
         ->toThrow(DomainException::class, 'Template kabar untuk status laporan ini belum tersedia.');
 });
 
-test('admin menyimpan riwayat, persetujuan, audit tanpa nomor, lalu diarahkan ke wa.me', function () {
+test('admin mencatat tautan terbuka lalu mengonfirmasi kabar terkirim secara terpisah', function () {
     $admin = User::where('email', 'admin@alir.test')->firstOrFail();
     $laporan = laporanUntukTesKabar();
 
@@ -76,11 +76,40 @@ test('admin menyimpan riwayat, persetujuan, audit tanpa nomor, lalu diarahkan ke
     expect($kabar->status_laporan)->toBe('menunggu_verifikasi')
         ->and($kabar->nomor_tujuan)->toBe('6281234567890')
         ->and($kabar->dikirim_oleh)->toBe($admin->id)
-        ->and($kabar->dikirim_pada)->not->toBeNull()
-        ->and($laporan->fresh()->sudah_dikabari)->toBeTrue();
+        ->and($kabar->status_pengiriman)->toBe(KabarWhatsapp::STATUS_MENUNGGU_KONFIRMASI)
+        ->and($kabar->dibuka_pada)->not->toBeNull()
+        ->and($kabar->dikirim_pada)->toBeNull()
+        ->and($laporan->fresh()->sudah_dikabari)->toBeFalse();
 
-    $audit = AuditLog::query()->where('aksi', 'kabar_whatsapp.kirim')->firstOrFail();
+    $audit = AuditLog::query()->where('aksi', 'kabar_whatsapp.link_dibuka')->firstOrFail();
     expect($audit->deskripsi)->not->toContain('081234567890', '6281234567890');
+    $this->get(route('admin.kabar-whatsapp.index', ['filter' => 'menunggu_konfirmasi']))
+        ->assertOk()->assertSee($laporan->kode_pelacakan);
+    $this->get(route('admin.kabar-whatsapp.index', ['filter' => 'belum_dikirim']))
+        ->assertOk()->assertDontSee($laporan->kode_pelacakan);
+    $this->get(route('admin.kabar-whatsapp.show', $laporan))
+        ->assertOk()->assertSee('Konfirmasi Terkirim')->assertSee('Menunggu Konfirmasi');
+
+    $this->post(route('admin.kabar-whatsapp.konfirmasi', $kabar))
+        ->assertRedirect();
+    expect($kabar->fresh()->status_pengiriman)->toBe(KabarWhatsapp::STATUS_TERKIRIM)
+        ->and($kabar->fresh()->dikirim_pada)->not->toBeNull()
+        ->and($laporan->fresh()->sudah_dikabari)->toBeTrue()
+        ->and(AuditLog::query()->where('aksi', 'kabar_whatsapp.terkonfirmasi')->exists())->toBeTrue();
+    $this->get(route('admin.kabar-whatsapp.index', ['filter' => 'terkirim']))
+        ->assertOk()->assertSee($laporan->kode_pelacakan);
+});
+
+test('konfirmasi ditolak jika status laporan berubah setelah tautan dibuka', function () {
+    $admin = User::where('email', 'admin@alir.test')->firstOrFail();
+    $laporan = laporanUntukTesKabar();
+    $hasil = app(KabarWhatsappService::class)->catatDanSiapkanTautan($laporan, $admin, 'Pesan kabar');
+    $laporan->update(['status' => 'terverifikasi']);
+
+    $this->actingAs($admin)->post(route('admin.kabar-whatsapp.konfirmasi', $hasil['kabar']))
+        ->assertSessionHas('error', 'Status laporan berubah setelah tautan dibuka. Buat kabar baru untuk status terbaru.');
+    expect($hasil['kabar']->fresh()->dikirim_pada)->toBeNull()
+        ->and($laporan->fresh()->sudah_dikabari)->toBeFalse();
 });
 
 test('laporan tanpa persetujuan tidak dapat dikabari dan pesan di atas batas ditolak', function () {
@@ -89,7 +118,7 @@ test('laporan tanpa persetujuan tidak dapat dikabari dan pesan di atas batas dit
 
     $this->actingAs($admin)->post(route('admin.kabar-whatsapp.kirim', $laporan), ['pesan' => 'Kabar status'])
         ->assertRedirect()->assertSessionHas('error', 'Pelapor tidak menyetujui untuk dihubungi melalui WhatsApp.');
-    expect(KabarWhatsapp::count())->toBe(0)->and(AuditLog::where('aksi', 'kabar_whatsapp.kirim')->count())->toBe(0);
+    expect(KabarWhatsapp::count())->toBe(0)->and(AuditLog::where('aksi', 'kabar_whatsapp.link_dibuka')->count())->toBe(0);
 
     $laporan->update(['setuju_dihubungi' => true]);
     $this->post(route('admin.kabar-whatsapp.kirim', $laporan), ['pesan' => str_repeat('x', 1001)])

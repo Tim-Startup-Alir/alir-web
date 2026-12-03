@@ -6,6 +6,7 @@ use App\Enums\StatusLaporan;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\KirimKabarWhatsappRequest;
 use App\Models\LaporanBanjir;
+use App\Models\KabarWhatsapp;
 use App\Models\Wilayah;
 use App\Services\KabarWhatsappService;
 use DomainException;
@@ -18,16 +19,21 @@ class KabarWhatsappController extends Controller
     public function index(Request $request): View
     {
         $filter = $request->validate([
-            'filter' => ['nullable', 'in:belum_dikabari,sudah_dikabari,semua'],
+            'filter' => ['nullable', 'in:belum_dikirim,menunggu_konfirmasi,terkirim,semua'],
             'status' => ['nullable', 'in:'.implode(',', StatusLaporan::values())],
             'wilayah_id' => ['nullable', 'integer', 'exists:wilayah,id'],
             'q' => ['nullable', 'string', 'max:80'],
         ]);
-        $jenis = $filter['filter'] ?? 'belum_dikabari';
+        $jenis = $filter['filter'] ?? 'belum_dikirim';
         $laporans = LaporanBanjir::query()
             ->with(['wilayah', 'kabarWhatsappTerakhir'])
-            ->when($jenis === 'belum_dikabari', fn ($q) => $q->where('sudah_dikabari', false))
-            ->when($jenis === 'sudah_dikabari', fn ($q) => $q->where('sudah_dikabari', true))
+            ->when($jenis === 'belum_dikirim', fn ($q) => $q->where('sudah_dikabari', false)->whereDoesntHave('kabarWhatsapp', fn ($kabar) => $kabar
+                ->whereColumn('kabar_whatsapp.status_laporan', 'laporan_banjir.status')
+                ->where('status_pengiriman', KabarWhatsapp::STATUS_MENUNGGU_KONFIRMASI)))
+            ->when($jenis === 'menunggu_konfirmasi', fn ($q) => $q->whereHas('kabarWhatsapp', fn ($kabar) => $kabar
+                ->whereColumn('kabar_whatsapp.status_laporan', 'laporan_banjir.status')
+                ->where('status_pengiriman', KabarWhatsapp::STATUS_MENUNGGU_KONFIRMASI)))
+            ->when($jenis === 'terkirim', fn ($q) => $q->where('sudah_dikabari', true))
             ->when(isset($filter['status']), fn ($q) => $q->where('status', $filter['status']))
             ->when(isset($filter['wilayah_id']), fn ($q) => $q->where('wilayah_id', $filter['wilayah_id']))
             ->when(filled($filter['q'] ?? null), fn ($q) => $q->where('kode_pelacakan', 'like', '%'.$filter['q'].'%'))
@@ -51,7 +57,7 @@ class KabarWhatsappController extends Controller
 
     public function show(Request $request, LaporanBanjir $laporan, KabarWhatsappService $service): View
     {
-        $laporan->load(['wilayah', 'kabarWhatsapp' => fn ($q) => $q->with('pengirim')->latest('dikirim_pada')]);
+        $laporan->load(['wilayah', 'kabarWhatsapp' => fn ($q) => $q->with('pengirim')->latest('id')]);
         $keterangan = $laporan->status === 'ditolak'
             ? ($laporan->alasan_tolak ?? '')
             : $request->query('keterangan');
@@ -83,6 +89,17 @@ class KabarWhatsappController extends Controller
         }
 
         return redirect()->away($hasil['url']);
+    }
+
+    public function konfirmasi(Request $request, KabarWhatsapp $kabar, KabarWhatsappService $service): RedirectResponse
+    {
+        try {
+            $service->konfirmasiTerkirim($kabar, $request->user());
+        } catch (DomainException $exception) {
+            return back()->with('error', $exception->getMessage());
+        }
+
+        return back()->with('success', 'Kabar WhatsApp ditandai terkirim.');
     }
 
     private function maskWa(?string $nomor): string

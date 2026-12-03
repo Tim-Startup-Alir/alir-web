@@ -73,7 +73,15 @@ test('ringkasan menghitung semua stage penerimaan kapasitas dan keterlambatan', 
 test('ringkasan laporan menampilkan semua status termasuk nol dan filter tanggal wilayah', function () {
     $admin = User::where('role', User::ROLE_ADMIN)->firstOrFail();
     $wilayah = Wilayah::firstOrFail();
-    buatLaporanDashboard(['wilayah_id' => $wilayah->id, 'status' => 'menunggu_verifikasi', 'created_at' => '2026-11-15 10:00:00']);
+    $komunitas = KomunitasRelawan::where('wilayah_id', $wilayah->id)->firstOrFail();
+    $laporan = buatLaporanDashboard(['wilayah_id' => $wilayah->id, 'status' => 'menunggu_verifikasi', 'created_at' => '2026-11-15 10:00:00']);
+    $penugasan = Penugasan::create([
+        'laporan_banjir_id' => $laporan->id,
+        'komunitas_relawan_id' => $komunitas->id,
+        'ditugaskan_oleh' => $admin->id,
+        'stage' => 'menunggu',
+    ]);
+    $penugasan->forceFill(['created_at' => '2026-11-15 10:00:00'])->save();
 
     $this->actingAs($admin)->get('/admin?wilayah_id='.$wilayah->id.'&date_from=2026-11-15&date_to=2026-11-15')
         ->assertOk()->assertViewHas('ringkasan', function ($ringkasan) {
@@ -82,6 +90,10 @@ test('ringkasan laporan menampilkan semua status termasuk nol dan filter tanggal
                 && $ringkasan['laporan']['status']['digabung'] === 0;
         });
 
+    $this->actingAs($admin)->get('/admin?wilayah_id='.$wilayah->id.'&komunitas_id='.$komunitas->id.'&date_from=2026-11-15&date_to=2026-11-15')
+        ->assertOk()->assertViewHas('ringkasan', fn ($ringkasan) => $ringkasan['laporan']['total'] === 1
+            && $ringkasan['penugasan']['stage']['menunggu'] === 1);
+
     $this->actingAs($admin)->get('/admin?date_from=2026-11-16&date_to=2026-11-15')->assertSessionHasErrors('date_to');
 });
 
@@ -89,16 +101,36 @@ test('komunitas tidak dapat mengubah scope dengan komunitas_id dari query', func
     $komunitas = KomunitasRelawan::firstOrFail();
     $lain = KomunitasRelawan::where('id', '!=', $komunitas->id)->firstOrFail();
     $admin = User::where('role', User::ROLE_ADMIN)->firstOrFail();
-    $laporanMilikLain = buatLaporanDashboard();
+    $laporanSendiri = buatLaporanDashboard(['wilayah_id' => $komunitas->wilayah_id, 'status' => 'terverifikasi']);
+    $laporanMilikLain = buatLaporanDashboard(['wilayah_id' => $lain->wilayah_id, 'status' => 'terverifikasi']);
+    Penugasan::create([
+        'laporan_banjir_id' => $laporanSendiri->id,
+        'komunitas_relawan_id' => $komunitas->id,
+        'ditugaskan_oleh' => $admin->id,
+        'stage' => 'menunggu',
+    ]);
     Penugasan::create([
         'laporan_banjir_id' => $laporanMilikLain->id,
         'komunitas_relawan_id' => $lain->id,
         'ditugaskan_oleh' => $admin->id,
         'stage' => 'menunggu',
     ]);
+    foreach ([$komunitas, $lain] as $pemilik) {
+        $inventaris = Inventaris::create([
+            'komunitas_relawan_id' => $pemilik->id,
+            'nama_barang' => 'Stok '.$pemilik->id,
+            'kategori' => 'pangan',
+            'satuan' => 'dus',
+            'stok_minimum' => 10,
+        ]);
+        MutasiStok::create(['inventaris_id' => $inventaris->id, 'jenis' => 'masuk', 'jumlah' => 5, 'tanggal' => now()]);
+    }
 
     $response = $this->actingAs($komunitas->user)->get('/komunitas?komunitas_id='.$lain->id);
-    $response->assertOk()->assertViewHas('ringkasan', fn ($ringkasan) => $ringkasan['laporan']['total'] === 0);
+    $response->assertOk()->assertViewHas('ringkasan', fn ($ringkasan) => $ringkasan['laporan']['total'] === 1
+        && $ringkasan['penugasan']['stage']['menunggu'] === 1
+        && count($ringkasan['inventaris']['items']) === 1
+        && $ringkasan['inventaris']['items'][0]->nama_komunitas === $komunitas->nama);
 });
 
 test('komunitas tanpa profil melihat ringkasan kosong', function () {

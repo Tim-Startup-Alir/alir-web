@@ -117,6 +117,7 @@ Route::prefix('admin')
         Route::get('kabar-whatsapp', [KabarWhatsappController::class, 'index'])->name('kabar-whatsapp.index');
         Route::get('kabar-whatsapp/{laporan}', [KabarWhatsappController::class, 'show'])->name('kabar-whatsapp.show');
         Route::post('kabar-whatsapp/{laporan}', [KabarWhatsappController::class, 'kirim'])->middleware('throttle:30,1')->name('kabar-whatsapp.kirim');
+        Route::post('kabar-whatsapp/log/{kabar}/konfirmasi', [KabarWhatsappController::class, 'konfirmasi'])->middleware('throttle:30,1')->name('kabar-whatsapp.konfirmasi');
         Route::resource('template-whatsapp', TemplateWhatsappController::class)
             ->parameters(['template-whatsapp' => 'templateWhatsapp'])
             ->except(['show']);

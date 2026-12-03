@@ -117,7 +117,7 @@ class LaporanBanjir extends Model
 
     public function kabarWhatsappTerakhir(): HasOne
     {
-        return $this->hasOne(KabarWhatsapp::class)->latestOfMany('dikirim_pada');
+        return $this->hasOne(KabarWhatsapp::class)->latestOfMany('id');
     }
 
     /**

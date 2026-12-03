@@ -17,8 +17,9 @@
         <form method="GET" action="{{ route('admin.kabar-whatsapp.index') }}" class="flex flex-wrap items-end gap-3 mb-5">
             <label class="grid gap-1 small font-bold">Kabar
                 <select class="input" name="filter" dusk="filter-kabar">
-                    <option value="belum_dikabari" @selected($jenis === 'belum_dikabari')>Belum dikabari</option>
-                    <option value="sudah_dikabari" @selected($jenis === 'sudah_dikabari')>Sudah dikabari</option>
+                    <option value="belum_dikirim" @selected($jenis === 'belum_dikirim')>Belum Dikirim</option>
+                    <option value="menunggu_konfirmasi" @selected($jenis === 'menunggu_konfirmasi')>Menunggu Konfirmasi</option>
+                    <option value="terkirim" @selected($jenis === 'terkirim')>Terkirim</option>
                     <option value="semua" @selected($jenis === 'semua')>Semua status kabar</option>
                 </select>
             </label>
@@ -61,12 +62,14 @@
                                     @if (! $laporan->setuju_dihubungi)
                                         <span class="tag coral">Tidak bersedia dihubungi</span>
                                     @elseif ($laporan->sudah_dikabari)
-                                        <span class="tag teal">Sudah dikabari</span>
+                                        <span class="tag teal">Terkirim</span>
+                                    @elseif ($laporan->kabarWhatsappTerakhir?->status_pengiriman === 'menunggu_konfirmasi' && $laporan->kabarWhatsappTerakhir?->status_laporan === $laporan->status)
+                                        <span class="tag amber">Menunggu Konfirmasi</span>
                                     @else
-                                        <span class="tag amber">Belum dikabari</span>
+                                        <span class="tag amber">Belum Dikirim</span>
                                     @endif
                                 </td>
-                                <td>{{ $laporan->kabarWhatsappTerakhir?->dikirim_pada?->format('d-m-Y H:i') ?? '—' }}</td>
+                                <td>{{ $laporan->kabarWhatsappTerakhir?->dikirim_pada?->format('d-m-Y H:i') ?? $laporan->kabarWhatsappTerakhir?->dibuka_pada?->format('d-m-Y H:i') ?? '—' }}</td>
                                 <td>
                                     @if ($laporan->setuju_dihubungi)
                                         <a class="btn btn-ghost btn-sm" href="{{ route('admin.kabar-whatsapp.show', $laporan) }}" dusk="buka-kabar-{{ $laporan->id }}">Kirim kabar</a>

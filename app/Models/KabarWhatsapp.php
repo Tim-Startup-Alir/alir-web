@@ -13,13 +13,18 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 #[Table('kabar_whatsapp')]
 #[Fillable([
     'laporan_banjir_id', 'template_whatsapp_id', 'dikirim_oleh', 'status_laporan', 'nomor_tujuan', 'pesan',
-    'dikirim_pada',
+    'status_pengiriman', 'dibuka_pada', 'dikirim_pada',
 ])]
 class KabarWhatsapp extends Model
 {
+    public const STATUS_MENUNGGU_KONFIRMASI = 'menunggu_konfirmasi';
+
+    public const STATUS_TERKIRIM = 'terkirim';
+
     protected function casts(): array
     {
         return [
+            'dibuka_pada' => 'datetime',
             'dikirim_pada' => 'datetime',
         ];
     }
