@@ -34,17 +34,12 @@ class BmkgMaritimService
     public function ringkasan(): array
     {
         if (config('alir.cuaca.driver') === 'fake') {
-            return $this->dataFake();
+            return $this->siapkanUntukTampilan($this->dataFake());
         }
 
         $cached = Cache::get(self::CACHE_KEY);
-        if (is_array($cached) && ($cached['tersedia'] ?? false) === true) {
-            if (! empty($cached['per_jam_24']) && is_array($cached['per_jam_24'])) {
-                $cached['saat_ini'] = $this->pilihTitikSaatIni($cached['per_jam_24']);
-            }
-            $cached['kalender_bulan'] = $this->kalenderBulan();
-
-            return $cached;
+        if (is_array($cached)) {
+            return $this->siapkanUntukTampilan($cached);
         }
 
         return $this->ambilDanSimpan();
@@ -56,7 +51,7 @@ class BmkgMaritimService
     public function perbarui(): array
     {
         if (config('alir.cuaca.driver') === 'fake') {
-            return array_merge($this->dataFake(), ['ok' => true]);
+            return $this->siapkanUntukTampilan($this->dataFake());
         }
 
         return $this->ambilDanSimpan();
@@ -70,15 +65,29 @@ class BmkgMaritimService
         $timeout = max(2, (int) config('alir.cuaca.timeout_detik', 4));
         $cacheMenit = max(15, (int) config('alir.cuaca.cache_menit', 180));
         $kodePelabuhan = (string) config('alir.cuaca.maritim_pelabuhan_kode', 'XK018');
-        $pelabuhanUrl = rtrim((string) config('alir.cuaca.maritim_pelabuhan_url'), '/') . '/' . $kodePelabuhan . '.json';
+        $pelabuhanUrl = rtrim((string) config('alir.cuaca.maritim_pelabuhan_url'), '/').'/'.$kodePelabuhan.'.json';
         $robUrl = (string) config('alir.cuaca.maritim_rob_url');
 
         $pelabuhanJson = $this->ambilJson($pelabuhanUrl, $timeout, 'pelabuhan');
         $robJson = $this->ambilJson($robUrl, $timeout, 'peringatan_rob');
 
         $pelabuhanData = is_array($pelabuhanJson) ? $this->uraiPelabuhan($pelabuhanJson, $kodePelabuhan) : null;
+        if ($pelabuhanData !== null) {
+            $tanggalPrakiraan = array_column($pelabuhanData['harian'], 'tanggal');
+            if ($tanggalPrakiraan === [] || max($tanggalPrakiraan) < Carbon::now('Asia/Jakarta')->toDateString()) {
+                Log::warning('Prakiraan BMKG Maritim sudah kedaluwarsa', ['kode' => $kodePelabuhan]);
+                $pelabuhanData = null;
+            }
+        }
         if ($pelabuhanData === null) {
-            return $this->pakaiCadanganAtauKosong();
+            $hasil = $this->pakaiCadanganAtauKosong();
+            if (is_array($robJson)) {
+                $hasil['peringatan_rob'] = $this->uraiPeringatanRob($robJson);
+            }
+            // Batasi percobaan ulang ketika API gagal, termasuk saat cadangan sudah kedaluwarsa.
+            Cache::put(self::CACHE_KEY, $hasil, now()->addMinutes(10));
+
+            return $this->siapkanUntukTampilan($hasil);
         }
 
         $cadanganSebelumnya = Cache::get(self::CACHE_CADANGAN_KEY);
@@ -105,7 +114,7 @@ class BmkgMaritimService
         Cache::put(self::CACHE_KEY, $hasil, now()->addMinutes($cacheMenit));
         Cache::forever(self::CACHE_CADANGAN_KEY, $hasil);
 
-        return $hasil;
+        return $this->siapkanUntukTampilan($hasil);
     }
 
     /**
@@ -118,7 +127,10 @@ class BmkgMaritimService
         }
 
         try {
-            $response = Http::timeout($timeout)->acceptJson()->get($url);
+            $response = Http::timeout($timeout)
+                ->withUserAgent('ALIR/1.0')
+                ->acceptJson()
+                ->get($url);
             if (! $response->successful()) {
                 Log::warning('BMKG Maritim mengembalikan status non-sukses', [
                     'konteks' => $konteks,
@@ -363,7 +375,7 @@ class BmkgMaritimService
     {
         $bulan = self::NAMA_BULAN[$dt->month] ?? $dt->format('M');
 
-        return "{$dt->day} {$bulan} " . $dt->format('H.i') . ' WIB';
+        return "{$dt->day} {$bulan} ".$dt->format('H.i').' WIB';
     }
 
     private function cariEkstremPasang(array $items, bool $maksimum): array
@@ -382,6 +394,7 @@ class BmkgMaritimService
                     'jam_label' => $item['jam_label'],
                     'hari_label' => $item['hari_label'] ?? null,
                 ];
+
                 continue;
             }
 
@@ -471,15 +484,18 @@ class BmkgMaritimService
         $daftarPekalongan = $peringatanRob['daftar_pekalongan'] ?? [];
         $daftarJateng = $peringatanRob['daftar_jateng'] ?? [];
 
-        return array_map(function (array $hari) use ($robTersedia, $daftarPekalongan, $daftarJateng): array {
+        return array_map(function (array $hari) use ($robTersedia, $daftarPekalongan, $daftarJateng, $peringatanRob): array {
             $tanggal = (string) ($hari['tanggal'] ?? '');
+            $berlaku = $robTersedia
+                && $tanggal >= ($peringatanRob['berlaku_mulai'] ?? '9999-12-31')
+                && $tanggal <= ($peringatanRob['berlaku_sampai'] ?? '0000-01-01');
             $areaPekalongan = array_values(array_map(
                 fn (array $a) => $a['label'],
-                array_filter($daftarPekalongan, fn (array $a) => in_array($tanggal, $a['tanggal'] ?? [], true))
+                array_filter($daftarPekalongan, fn (array $a) => $berlaku && in_array($tanggal, $a['tanggal'] ?? [], true))
             ));
             $areaJateng = array_values(array_map(
                 fn (array $a) => $a['label'],
-                array_filter($daftarJateng, fn (array $a) => in_array($tanggal, $a['tanggal'] ?? [], true))
+                array_filter($daftarJateng, fn (array $a) => $berlaku && in_array($tanggal, $a['tanggal'] ?? [], true))
             ));
 
             if ($areaPekalongan !== []) {
@@ -488,7 +504,7 @@ class BmkgMaritimService
             } elseif ($areaJateng !== []) {
                 $status = 'jateng';
                 $label = 'Pantauan Rob Jateng';
-            } elseif ($robTersedia) {
+            } elseif ($berlaku) {
                 $status = 'aman';
                 $label = 'Pekalongan Tidak Tercantum';
             } else {
@@ -503,6 +519,60 @@ class BmkgMaritimService
                 'rob_jateng_area' => $areaJateng,
             ]);
         }, $harian);
+    }
+
+    /**
+     * Validasi ulang tanggal setiap kali data disajikan, termasuk cache lama.
+     * Cadangan mentah dipertahankan untuk penelusuran, bukan sebagai kondisi terkini.
+     */
+    private function siapkanUntukTampilan(array $data): array
+    {
+        $sekarang = Carbon::now('Asia/Jakarta');
+        $hariIni = $sekarang->toDateString();
+        $semulaTersedia = (bool) ($data['tersedia'] ?? false);
+        $data['kalender_bulan'] = $this->kalenderBulan($sekarang);
+        $diambil = $this->parseWaktuWib($data['diambil_pada'] ?? null);
+        $data['diambil_label'] = $diambil ? $this->formatTanggalJamWib($diambil) : null;
+        $data['harian'] = array_values(array_filter(
+            $data['harian'] ?? [],
+            fn (array $hari) => ($hari['tanggal'] ?? '') >= $hariIni
+        ));
+
+        $perJam = $data['per_jam_24'] ?? [];
+        $akhir = $perJam ? $this->parseWaktuWib($perJam[array_key_last($perJam)]['waktu_iso'] ?? null) : null;
+        if ($akhir === null || $akhir->copy()->addHour()->lessThanOrEqualTo($sekarang)) {
+            $data['per_jam_24'] = [];
+            foreach (['saat_ini', 'pasang_tertinggi_m', 'jam_pasang_tertinggi', 'hari_pasang_tertinggi',
+                'pasang_terendah_m', 'jam_pasang_terendah', 'hari_pasang_terendah',
+                'gelombang_maks_m', 'kategori_gelombang', 'arus_maks_ms', 'arus_arah'] as $kolom) {
+                $data[$kolom] = null;
+            }
+        } else {
+            $awal = $this->parseWaktuWib($perJam[0]['waktu_iso'] ?? null);
+            $data['saat_ini'] = $awal && $awal->lessThanOrEqualTo($sekarang)
+                ? $this->pilihTitikSaatIni($perJam) : null;
+        }
+        $data['tersedia'] = $data['harian'] !== [] || ! empty($data['per_jam_24']);
+        $data['kedaluwarsa'] = ($semulaTersedia || ($data['kedaluwarsa'] ?? false)) && ! $data['tersedia'];
+        $data['ok'] = ($data['ok'] ?? false) && ! $data['kedaluwarsa'];
+
+        $rob = $data['peringatan_rob'] ?? $this->uraiPeringatanRob(null);
+        $mulai = $rob['berlaku_mulai'] ?? null;
+        $sampai = $rob['berlaku_sampai'] ?? null;
+        $rob['kedaluwarsa'] = is_string($sampai) && $sampai < $hariIni;
+        $rob['tersedia'] = ($rob['tersedia'] ?? false) && is_string($mulai)
+            && is_string($sampai) && $mulai <= $sampai && ! $rob['kedaluwarsa'];
+        $rob['aktif'] = $rob['tersedia'] && $mulai <= $hariIni;
+        // Status hero hanya mencerminkan wilayah yang tercantum untuk hari ini.
+        foreach (['pekalongan', 'jateng'] as $wilayah) {
+            $rob[$wilayah.'_terdampak'] = $rob['aktif'] && collect($rob['daftar_'.$wilayah] ?? [])
+                ->contains(fn (array $area) => in_array($hariIni, $area['tanggal'] ?? [], true));
+        }
+        $rob['jateng_terdampak'] = $rob['jateng_terdampak'] || $rob['pekalongan_terdampak'];
+        $data['peringatan_rob'] = $rob;
+        $data['harian'] = $this->lengkapiStatusRobHarian($data['harian'], $rob);
+
+        return $data;
     }
 
     /**
@@ -594,7 +664,7 @@ class BmkgMaritimService
 
         foreach ($kurvaPasang as $jam => $pasang) {
             $day1[] = [
-                'time' => $mulaiUtc->copy()->addHours($jam)->format('Y-m-d H:00') . ' UTC',
+                'time' => $mulaiUtc->copy()->addHours($jam)->format('Y-m-d H:00').' UTC',
                 'weather' => $jam >= 9 && $jam <= 14 ? 'Hujan Ringan' : 'Cerah Berawan',
                 'temp_avg' => 27 + ($jam >= 4 && $jam <= 8 ? 3 : 0),
                 'rh_avg' => 84,
@@ -613,7 +683,7 @@ class BmkgMaritimService
             $rows = [];
             foreach ([0, 3, 6, 9, 12, 15, 18, 21] as $jam) {
                 $rows[] = [
-                    'time' => $mulaiUtc->copy()->addDays($offsetHari)->addHours($jam)->format('Y-m-d H:00') . ' UTC',
+                    'time' => $mulaiUtc->copy()->addDays($offsetHari)->addHours($jam)->format('Y-m-d H:00').' UTC',
                     'weather' => 'Berawan',
                     'temp_avg' => 28,
                     'rh_avg' => 85,
@@ -634,7 +704,7 @@ class BmkgMaritimService
         $pelabuhan = $this->uraiPelabuhan([
             'code' => 'XK018',
             'name' => ['id' => 'Pelabuhan Perikanan Nusantara'],
-            'issued' => $mulaiUtc->copy()->subHours(12)->format('Y-m-d H:00') . ' UTC',
+            'issued' => $mulaiUtc->copy()->subHours(12)->format('Y-m-d H:00').' UTC',
             'forecast_day1' => $day1,
             'forecast_day2' => $dayExtra(1),
             'forecast_day3' => $dayExtra(2),

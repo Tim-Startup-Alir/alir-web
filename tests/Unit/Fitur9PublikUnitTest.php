@@ -12,14 +12,16 @@ use App\Services\BmkgCuacaService;
 use App\Services\BmkgMaritimService;
 use App\Services\PetaPublikService;
 use App\Services\TransparansiService;
+use Carbon\Carbon;
 use Database\Seeders\KomunitasDefaultSeeder;
 use Database\Seeders\UserSeeder;
 use Database\Seeders\WilayahSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
+use Tests\TestCase;
 
-uses(Tests\TestCase::class, RefreshDatabase::class);
+uses(TestCase::class, RefreshDatabase::class);
 
 beforeEach(function () {
     $this->seed([WilayahSeeder::class, UserSeeder::class, KomunitasDefaultSeeder::class]);
@@ -57,7 +59,7 @@ test('BmkgCuacaService memparsing data BMKG per 3 jam dan fallback ke database s
     $sekarangWib = now('Asia/Jakarta');
     expect($hasil['tersedia'])->toBeTrue();
     expect($hasil['cadangan'])->toBeFalse();
-    expect($hasil['diperbarui_label'])->toContain($sekarangWib->format('H.') . substr($sekarangWib->format('i'), 0, 1));
+    expect($hasil['diperbarui_label'])->toContain($sekarangWib->format('H.').substr($sekarangWib->format('i'), 0, 1));
     expect($hasil['diambil_pada'])->toEndWith('+07:00');
     expect($hasil['terkini']['suhu_c'])->toBe(28);
     expect($hasil['terkini']['kondisi'])->toBe('Hujan Ringan');
@@ -191,6 +193,7 @@ test('TransparansiService hanya menghitung donasi berhasil dan menyembunyikan na
 });
 
 test('BmkgMaritimService memparsing XK018 UTC ke WIB, peringatan rob Pekalongan/Jateng, dan fallback ke cadangan saat API gagal', function () {
+    $this->travelTo(Carbon::parse('2026-12-03 08:00:00', 'Asia/Jakarta'));
     config(['alir.cuaca.driver' => 'bmkg']);
 
     Http::fake([
@@ -291,13 +294,11 @@ test('BmkgMaritimService memparsing XK018 UTC ke WIB, peringatan rob Pekalongan/
     expect($live['kode'])->toBe('XK018');
     expect($live['nama'])->toBe('Pelabuhan Perikanan Nusantara Pekalongan');
     expect($live['diterbitkan_wib'])->toBe('1 Des 19.00 WIB');
-    expect($live['pasang_tertinggi_m'])->toBe(0.42);
-    expect($live['jam_pasang_tertinggi'])->toBe('13.00');
-    expect($live['per_jam_24'])->toHaveCount(2);
-    expect($live['per_jam_24'][0]['jam_label'])->toBe('07.00');
-    expect($live['harian'])->toHaveCount(3);
-    expect($live['harian'][0]['rob_status'])->toBe('aman');
-    expect($live['harian'][1]['rob_status'])->toBe('pekalongan');
+    // Slot per jam tanggal 2 sudah berakhir; kalender tanggal 3–4 tetap berlaku.
+    expect($live['pasang_tertinggi_m'])->toBeNull();
+    expect($live['per_jam_24'])->toBeEmpty();
+    expect($live['harian'])->toHaveCount(2);
+    expect($live['harian'][0]['rob_status'])->toBe('pekalongan');
     expect($live['peringatan_rob']['pekalongan_terdampak'])->toBeTrue();
     expect($live['peringatan_rob']['jateng_terdampak'])->toBeTrue();
     expect($live['peringatan_rob']['daftar_pekalongan'][0]['label'])->toContain('Wonokerto');
@@ -311,5 +312,6 @@ test('BmkgMaritimService memparsing XK018 UTC ke WIB, peringatan rob Pekalongan/
     expect($fallback['tersedia'])->toBeTrue();
     expect($fallback['cadangan'])->toBeTrue();
     expect($fallback['ok'])->toBeFalse();
-    expect($fallback['pasang_tertinggi_m'])->toBe(0.42);
+    expect($fallback['pasang_tertinggi_m'])->toBeNull();
+    expect($fallback['harian'][0]['tanggal'])->toBe('2026-12-03');
 });

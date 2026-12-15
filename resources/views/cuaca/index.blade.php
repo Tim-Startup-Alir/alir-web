@@ -78,7 +78,7 @@
                         @endif
                     </div>
 
-                    @if ($maritimTersedia)
+                    @if ($maritimTersedia && ! empty($maritim['per_jam_24']))
                         @php
                             $pasangSaatIni = $maritim['saat_ini'] ?? null;
                             $hariPeakSingkat = ($maritim['hari_pasang_tertinggi'] ?? null)
@@ -122,8 +122,12 @@
                                 Peringatan dini rob BMKG aktif untuk wilayah Pekalongan.
                             @elseif ($jatengRob)
                                 Pekalongan tidak tercantum di peringatan dini rob BMKG.
-                            @elseif ($peringatanRob['tersedia'] ?? false)
+                            @elseif ($peringatanRob['aktif'] ?? false)
                                 Tidak ada peringatan dini rob di Jateng saat ini.
+                            @elseif ($peringatanRob['tersedia'] ?? false)
+                                Prakiraan peringatan rob berlaku mulai {{ $peringatanRob['berlaku_mulai'] }}.
+                            @else
+                                Informasi peringatan rob terkini belum tersedia.
                             @endif
                             @if ($maritim['cadangan'] ?? false)
                                 <span>(Data tersimpan).</span>
@@ -134,10 +138,13 @@
                         </a>
                     @else
                         <div class="pk">
-                            <b style="font-size:28px;line-height:1.2">Data belum tersedia</b>
+                            <b style="font-size:28px;line-height:1.2">{{ ($maritim['kedaluwarsa'] ?? false) ? 'Data perlu diperbarui' : 'Data belum tersedia' }}</b>
                         </div>
                         <div class="adv">
-                            Data pasang surut dari BMKG Maritim sedang tidak dapat diakses dan belum ada cadangan lokal.
+                            Prakiraan pasang surut terkini belum tersedia.
+                            @if ($maritim['diambil_label'] ?? null)
+                                Data terakhir diambil {{ $maritim['diambil_label'] }}.
+                            @endif
                             Pantau peringatan resmi banjir pesisir langsung di portal BMKG Maritim.
                         </div>
                         <a href="{{ $maritimBmkgUrl }}" target="_blank" rel="noopener noreferrer">
@@ -183,6 +190,24 @@
                     </a>
                 </div>
             </div>
+
+            @if ($maritim['cadangan'] ?? false)
+                <p class="small muted" role="status" dusk="maritim-status">
+                    Pembaruan BMKG Maritim belum berhasil.
+                    @if ($maritim['kedaluwarsa'] ?? false)
+                        Data tersimpan sudah kedaluwarsa dan tidak digunakan sebagai prakiraan terkini.
+                    @else
+                        Menampilkan data tersimpan yang masih berlaku.
+                    @endif
+                    @if ($maritim['diambil_label'] ?? null)
+                        Terakhir diambil: {{ $maritim['diambil_label'] }}.
+                    @endif
+                </p>
+            @elseif ($maritim['kedaluwarsa'] ?? false)
+                <p class="small muted" role="status" dusk="maritim-status">
+                    Prakiraan yang diterima dari BMKG sudah kedaluwarsa. Menunggu data terbaru.
+                </p>
+            @endif
 
             @if ($maritimTersedia && ! empty($maritim['per_jam_24']))
                 <div class="tc">
@@ -244,6 +269,12 @@
                     </div>
                 </div>
 
+            @else
+                <div class="card flat">
+                    <p class="small muted">Prakiraan pasang surut per jam terkini belum tersedia. Silakan rujuk portal BMKG Maritim.</p>
+                </div>
+            @endif
+
                 @php
                     $daftarHarian = $maritim['harian'] ?? [];
                     $harianByTanggal = collect($daftarHarian)->keyBy('tanggal');
@@ -265,7 +296,7 @@
                             <span class="kicker">KALENDER PASANG SURUT &middot; BMKG MARITIM</span>
                             <h3 class="h2x" style="font-size:26px;margin-top:4px">Kalender {{ $kalenderBulan['label_bulan'] ?? '' }}</h3>
                         </div>
-                        <span class="pill">Data resmi tersedia 4 hari ke depan</span>
+                        <span class="pill">{{ count($daftarHarian) ? 'Data tersedia: '.$daftarHarian[0]['hari_label'].' s.d. '.$daftarHarian[count($daftarHarian) - 1]['hari_label'] : 'Menunggu prakiraan terbaru BMKG' }}</span>
                     </div>
 
                     <div class="cal-w">
@@ -314,10 +345,10 @@
                             @endif
 
                             <div class="row wrapx xs" style="gap:12px 16px;margin-top:16px;font-weight:700;color:var(--s-600)">
-                                <span class="row" style="gap:6px"><i class="cal-sw" style="background:#E0F2FE;border:1px solid #7DD3FC"></i>Data BMKG tersedia (4 hari)</span>
+                                <span class="row" style="gap:6px"><i class="cal-sw" style="background:#E0F2FE;border:1px solid #7DD3FC"></i>Data BMKG tersedia</span>
                                 <span class="row" style="gap:6px"><i class="cal-sw" style="background:#FEF3C7;border:1px solid #F59E0B"></i>Pantauan Rob Jateng</span>
                                 <span class="row" style="gap:6px"><i class="cal-sw" style="background:#FFD3C2;border:1px solid #FF6A3D"></i>Peringatan Rob Pekalongan</span>
-                                <span class="row" style="gap:6px"><i class="cal-sw" style="background:#F8FAFC;border:1.5px dashed #CBD5E1"></i>Belum tersedia (&gt; 4 hari / lampau)</span>
+                                <span class="row" style="gap:6px"><i class="cal-sw" style="background:#F8FAFC;border:1.5px dashed #CBD5E1"></i>Data belum tersedia / lampau</span>
                             </div>
 
                             <div id="peringatan-rob-card" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--s-100)">
@@ -325,10 +356,14 @@
                                     <b style="font-size:13.5px">{{ $peringatanRob['judul'] ?? 'Peringatan Dini Banjir Pesisir (Rob)' }}</b>
                                     @if ($peringatanRob['tersedia'] ?? false)
                                         <span class="xs muted">Berlaku: <strong>{{ $peringatanRob['berlaku_mulai'] ?? '-' }}</strong> s.d. <strong>{{ $peringatanRob['berlaku_sampai'] ?? '-' }}</strong></span>
+                                    @elseif ($peringatanRob['kedaluwarsa'] ?? false)
+                                        <span class="xs muted">Peringatan tersimpan sudah berakhir pada {{ $peringatanRob['berlaku_sampai'] }}. Menunggu pembaruan.</span>
+                                    @else
+                                        <span class="xs muted">Informasi peringatan rob belum tersedia.</span>
                                     @endif
                                 </div>
                                 <p class="xs muted" style="margin-top:4px">
-                                    Klik tanggal apa saja pada kalender di atas. Data otomatis tersedia untuk jendela <strong>4 hari ke depan</strong> dari pembaruan BMKG Maritim terakhir.
+                                    Klik tanggal pada kalender untuk melihat data yang tersedia. Prakiraan mencakup hingga 4 hari dari penerbitan BMKG; ketersediaannya mengikuti pembaruan yang berhasil diterima.
                                 </p>
                             </div>
                         </div>
@@ -353,23 +388,19 @@
                                         Tercantum di BMKG pada tanggal ini: {{ implode(', ', $hariPertama['rob_pekalongan_area']) }}.
                                     @elseif (! empty($hariPertama['rob_jateng_area']))
                                         Pekalongan tidak tercantum pada tanggal ini. Wilayah Jateng tercantum: {{ implode(', ', array_slice($hariPertama['rob_jateng_area'], 0, 5)) }}.
+                                    @elseif (($hariPertama['rob_status'] ?? '') === 'tidak_tersedia')
+                                        Informasi peringatan rob untuk tanggal ini belum tersedia.
                                     @else
                                         Tidak ada wilayah pesisir Jawa Tengah tercantum dalam peringatan dini rob BMKG pada tanggal ini.
                                     @endif
                                 </p>
+                            @else
+                                <div class="p" style="font-size:28px">Data belum tersedia</div>
+                                <p class="small muted">Menunggu prakiraan terbaru dari BMKG Maritim.</p>
                             @endif
                         </div>
                     </div>
                 </div>
-            @else
-                <div class="card flat">
-                    <p class="small muted">
-                        Data pasang surut maritim belum tersedia saat ini. Silakan rujuk kanal resmi
-                        <a href="{{ $maritimBmkgUrl }}" target="_blank" rel="noopener noreferrer" style="color:var(--coral-dark);font-weight:700;text-decoration:underline">BMKG Maritim</a>
-                        untuk informasi tinggi gelombang dan potensi banjir pesisir (rob) terkini.
-                    </p>
-                </div>
-            @endif
 
             <p class="xs muted row" style="gap:8px;margin-top:20px">
                 <i data-lucide="info" style="width:14px"></i>

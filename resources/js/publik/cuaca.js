@@ -265,7 +265,9 @@ function renderKalenderBulan() {
             const areaJateng = Array.isArray(h.rob_jateng_area) ? h.rob_jateng_area : [];
 
             let catatanRob = 'Tidak ada wilayah pesisir Jawa Tengah tercantum dalam peringatan dini rob BMKG pada tanggal ini.';
-            if (areaPekalongan.length) {
+            if (st === 'tidak_tersedia') {
+                catatanRob = 'Informasi peringatan rob untuk tanggal ini belum tersedia.';
+            } else if (areaPekalongan.length) {
                 catatanRob = `Tercantum di BMKG pada tanggal ini: ${areaPekalongan.map(esc).join(', ')}.`;
             } else if (areaJateng.length) {
                 catatanRob = `Pekalongan tidak tercantum pada tanggal ini. Wilayah Jateng tercantum: ${areaJateng.slice(0, 5).map(esc).join(', ')}.`;
@@ -291,20 +293,23 @@ function renderKalenderBulan() {
 
         const metaKal = kalMap[tgl];
         const judulTgl = (metaKal?.tanggal_panjang || tgl).toUpperCase();
-        const isMasaLalu = tglAwal && tgl < tglAwal;
+        const isMasaLalu = tgl < (MARITIM.kalender_bulan?.hari_ini || '');
+        const belumAdaPrakiraan = !tglAwal;
 
         detail.className = 'pick s-kosong';
         detail.innerHTML = `
             <div class="d">${esc(judulTgl)}</div>
             <div class="p" style="font-size:32px;line-height:1.15;margin-top:12px">Data belum tersedia</div>
             <div class="small muted" style="margin-top:6px">
-                Di luar jangkauan prakiraan 4 hari BMKG Maritim
+                ${belumAdaPrakiraan ? 'Menunggu prakiraan terbaru BMKG Maritim' : 'Di luar jangkauan prakiraan 4 hari BMKG Maritim'}
             </div>
-            <div class="ch"><span>Maksimal 4 hari dari pembaruan</span></div>
+            <div class="ch"><span>${belumAdaPrakiraan ? 'Data terkini belum tersedia' : 'Sesuai rentang data BMKG'}</span></div>
             <p class="xs muted" style="margin-top:14px;line-height:1.6">
                 ${isMasaLalu
-                    ? `Tanggal ini sudah berlalu sebelum jendela prakiraan aktif (${esc(rentangLabel)}). Arsip historis pasang surut harian tidak tersedia pada endpoint real-time BMKG.`
-                    : `BMKG Maritim (PPN Pekalongan) hanya merilis prakiraan resmi hingga <strong>4 hari ke depan</strong> (${esc(rentangLabel)}). Data untuk tanggal ini akan otomatis tampil saat tanggal berjalan sudah masuk rentang 4 hari.`
+                    ? 'Tanggal ini sudah berlalu. Arsip historis pasang surut harian tidak tersedia pada endpoint real-time BMKG.'
+                    : belumAdaPrakiraan
+                        ? 'Prakiraan terkini belum berhasil diperoleh. Data lama yang sudah kedaluwarsa tidak ditampilkan sebagai prakiraan hari ini.'
+                        : `Data yang berhasil diterima tersedia untuk ${esc(rentangLabel)}. Tanggal ini belum tercakup. Data akan tampil setelah pembaruan BMKG berhasil diterima.`
                 }
             </p>
             ${tglAwal ? `<button type="button" id="btn-kembali-4hari" class="btn btn-g btn-sm" style="margin-top:14px">Lihat tanggal tersedia (${esc(harian[0].hari_label)})</button>` : ''}
@@ -320,7 +325,5 @@ function renderKalenderBulan() {
         btn.onclick = () => pilihTanggal(btn.dataset.tgl);
     });
 
-    if (tglAwal) {
-        pilihTanggal(tglAwal);
-    }
+    pilihTanggal(harianMap[MARITIM.kalender_bulan?.hari_ini] ? MARITIM.kalender_bulan.hari_ini : tglAwal || MARITIM.kalender_bulan?.hari_ini);
 }

@@ -9,4 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Pembaruan cuaca BMKG dilakukan 2 kali sehari mengikuti jadwal pemutakhiran data BMKG.
-Schedule::command('alir:perbarui-cuaca')->twiceDailyAt(6, 18, 15);
+Schedule::command('alir:perbarui-cuaca')->twiceDailyAt(6, 18, 15)->timezone('Asia/Jakarta')->withoutOverlapping();
