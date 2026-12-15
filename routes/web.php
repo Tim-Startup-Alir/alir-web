@@ -22,17 +22,22 @@ use App\Http\Controllers\Komunitas\JadwalKesiapsiagaanController as KomunitasJad
 use App\Http\Controllers\Komunitas\KonfirmasiLapanganController as KomunitasKonfirmasiLapanganController;
 use App\Http\Controllers\LacakLaporanController;
 use App\Http\Controllers\Komunitas\PenugasanRelawanController as KomunitasPenugasanRelawanController;
+use App\Http\Controllers\Komunitas\PoskoController as KomunitasPoskoController;
 use App\Http\Controllers\LaporanBanjirController;
 use App\Http\Controllers\ProfilKomunitasController;
 use App\Http\Controllers\Publik\CuacaController;
 use App\Http\Controllers\Publik\DonasiController;
 use App\Http\Controllers\Publik\EdukasiController;
 use App\Http\Controllers\Publik\GaleriController;
+use App\Http\Controllers\Publik\LandingController;
+use App\Http\Controllers\Publik\PetaPublikController;
+use App\Http\Controllers\Publik\TransparansiController;
 use Illuminate\Support\Facades\Route;
 
-// Halaman publik. Beranda + modal Lapor Banjir = F-02 (PBI-004/005/006);
-// Cuaca, Donasi, Edukasi: tampilan FE saja (data contoh), tinggal diisi pemilik PBI masing-masing.
-Route::view('/', 'landing.index')->name('landing');
+// Halaman publik. Beranda + Peta Publik + Transparansi (F-09) & modal Lapor Banjir (F-02);
+// Cuaca menggunakan BMKG API; Donasi frontend siap disambungkan ke payment gateway.
+Route::get('/', LandingController::class)->name('landing');
+Route::get('/transparansi', [TransparansiController::class, 'index'])->name('transparansi');
 Route::get('/cuaca', [CuacaController::class, 'index'])->name('cuaca');
 Route::get('/donasi', [DonasiController::class, 'index'])->name('donasi');
 Route::get('/edukasi', [EdukasiController::class, 'index'])->name('edukasi');
@@ -41,6 +46,10 @@ Route::get('/edukasi/{konten}', [EdukasiController::class, 'show'])->where('kont
 // F-08 Galeri aksi relawan (PBI-023): hanya dokumentasi yang disetujui
 Route::get('/galeri', [GaleriController::class, 'index'])->name('galeri');
 Route::get('/galeri/{dokumentasi}/media', [GaleriController::class, 'media'])->middleware('throttle:120,1')->name('galeri.media');
+
+// F-09 Peta Publik & Transparansi (NFR-12, NFR-13: endpoint publik ber-throttle & tanpa data pribadi)
+Route::get('/peta/laporan', [PetaPublikController::class, 'laporan'])->middleware('throttle:60,1')->name('publik.peta.laporan');
+Route::get('/peta/posko', [PetaPublikController::class, 'posko'])->middleware('throttle:60,1')->name('publik.peta.posko');
 
 // F-02 Pelaporan Banjir publik tanpa login (NFR-02: CAPTCHA + rate limit)
 Route::post('/lapor', [LaporanBanjirController::class, 'store'])->middleware('throttle:lapor-banjir')->name('lapor.store');
@@ -184,6 +193,10 @@ Route::prefix('komunitas')
 
         Route::get('profil/{komunitas?}', [ProfilKomunitasController::class, 'editKomunitas'])->name('profil.edit');
         Route::put('profil/{komunitas?}', [ProfilKomunitasController::class, 'updateKomunitas'])->name('profil.update');
+
+        // F-09 (PBI-9.2): CRUD posko & persetujuan tampil publik
+        Route::resource('posko', KomunitasPoskoController::class)->except(['show']);
+        Route::patch('posko-izin-publik', [KomunitasPoskoController::class, 'toggleIzinPublik'])->name('posko.izin-publik');
 
         Route::get('jadwal-kesiapsiagaan', [KomunitasJadwalController::class, 'index'])->name('jadwal.index');
 
