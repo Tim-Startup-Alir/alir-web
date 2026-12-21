@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\KomunitasController as AdminKomunitasController;
 use App\Http\Controllers\Admin\KonfirmasiLapanganController as AdminKonfirmasiLapanganController;
 use App\Http\Controllers\Admin\KontenEdukasiController as AdminKontenEdukasiController;
 use App\Http\Controllers\Admin\PenugasanRelawanController as AdminPenugasanRelawanController;
+use App\Http\Controllers\Admin\PermintaanLogistikController as AdminPermintaanLogistikController;
 use App\Http\Controllers\Admin\PetaLaporanController;
 use App\Http\Controllers\Admin\VerifikasiLaporanController;
 use App\Http\Controllers\Admin\WilayahController as AdminWilayahController;
@@ -18,11 +19,13 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisteredKomunitasController;
 use App\Http\Controllers\Komunitas\DashboardController as KomunitasDashboardController;
 use App\Http\Controllers\Komunitas\DokumentasiController as KomunitasDokumentasiController;
+use App\Http\Controllers\Komunitas\InventarisController as KomunitasInventarisController;
 use App\Http\Controllers\Komunitas\JadwalKesiapsiagaanController as KomunitasJadwalController;
 use App\Http\Controllers\Komunitas\KonfirmasiLapanganController as KomunitasKonfirmasiLapanganController;
-use App\Http\Controllers\LacakLaporanController;
 use App\Http\Controllers\Komunitas\PenugasanRelawanController as KomunitasPenugasanRelawanController;
+use App\Http\Controllers\Komunitas\PermintaanLogistikController as KomunitasPermintaanLogistikController;
 use App\Http\Controllers\Komunitas\PoskoController as KomunitasPoskoController;
+use App\Http\Controllers\LacakLaporanController;
 use App\Http\Controllers\LaporanBanjirController;
 use App\Http\Controllers\ProfilKomunitasController;
 use App\Http\Controllers\Publik\CuacaController;
@@ -168,6 +171,15 @@ Route::prefix('admin')
         Route::delete('penugasan/{penugasan}', [AdminPenugasanRelawanController::class, 'destroy'])->name('penugasan.destroy');
         Route::post('penugasan/{penugasan}/batalkan', [AdminPenugasanRelawanController::class, 'batalkan'])->name('penugasan.batalkan');
         Route::post('penugasan/{penugasan}/alihkan', [AdminPenugasanRelawanController::class, 'alihkan'])->name('penugasan.alihkan');
+
+        // F-06 PBI-018: peninjauan dan keputusan permintaan logistik
+        Route::get('permintaan-logistik', [AdminPermintaanLogistikController::class, 'index'])->name('permintaan-logistik.index');
+        Route::get('permintaan-logistik/{permintaan}', [AdminPermintaanLogistikController::class, 'show'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.show');
+        Route::post('permintaan-logistik/{permintaan}/setujui', [AdminPermintaanLogistikController::class, 'approve'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.approve');
+        Route::post('permintaan-logistik/{permintaan}/tolak', [AdminPermintaanLogistikController::class, 'reject'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.reject');
     });
 
 Route::prefix('komunitas')
@@ -190,6 +202,34 @@ Route::prefix('komunitas')
             ->name('penugasan.respon');
         Route::patch('penugasan/{penugasan}/progres', [KomunitasPenugasanRelawanController::class, 'progres'])
             ->name('penugasan.progres');
+
+        // F-06 PBI-016 Inventaris dan mutasi stok komunitas
+        Route::get('inventaris/{inventaris}/mutasi/{jenis}', [KomunitasInventarisController::class, 'formMutasi'])
+            ->whereIn('jenis', ['masuk', 'keluar'])->name('inventaris.mutasi.form');
+        Route::post('inventaris/{inventaris}/mutasi/{jenis}', [KomunitasInventarisController::class, 'storeMutasi'])
+            ->whereIn('jenis', ['masuk', 'keluar'])->name('inventaris.mutasi.store');
+        Route::resource('inventaris', KomunitasInventarisController::class);
+
+        // F-06 PBI-017/018: pengajuan, pembatalan, dan pencatatan distribusi
+        Route::get('permintaan-logistik', [KomunitasPermintaanLogistikController::class, 'index'])->name('permintaan-logistik.index');
+        Route::get('permintaan-logistik/ajukan', [KomunitasPermintaanLogistikController::class, 'create'])->name('permintaan-logistik.create');
+        Route::post('permintaan-logistik', [KomunitasPermintaanLogistikController::class, 'store'])->name('permintaan-logistik.store');
+        Route::get('permintaan-logistik/{permintaan}/edit', [KomunitasPermintaanLogistikController::class, 'edit'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.edit');
+        Route::put('permintaan-logistik/{permintaan}', [KomunitasPermintaanLogistikController::class, 'update'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.update');
+        Route::patch('permintaan-logistik/{permintaan}/ajukan', [KomunitasPermintaanLogistikController::class, 'submit'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.submit');
+        Route::patch('permintaan-logistik/{permintaan}/kembalikan-ke-draft', [KomunitasPermintaanLogistikController::class, 'revertToDraft'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.revert-to-draft');
+        Route::get('permintaan-logistik/{permintaan}/distribusi', [KomunitasPermintaanLogistikController::class, 'createDistribution'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.distribusi.create');
+        Route::post('permintaan-logistik/{permintaan}/distribusi', [KomunitasPermintaanLogistikController::class, 'storeDistribution'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.distribusi.store');
+        Route::patch('permintaan-logistik/{permintaan}/batalkan', [KomunitasPermintaanLogistikController::class, 'cancel'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.cancel');
+        Route::get('permintaan-logistik/{permintaan}', [KomunitasPermintaanLogistikController::class, 'show'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.show');
 
         Route::get('profil/{komunitas?}', [ProfilKomunitasController::class, 'editKomunitas'])->name('profil.edit');
         Route::put('profil/{komunitas?}', [ProfilKomunitasController::class, 'updateKomunitas'])->name('profil.update');

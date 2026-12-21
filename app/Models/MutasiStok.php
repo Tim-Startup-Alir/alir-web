@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Table('mutasi_stok')]
-#[Fillable(['inventaris_id', 'permintaan_logistik_id', 'jenis', 'jumlah', 'keterangan', 'tanggal'])]
+#[Fillable(['inventaris_id', 'permintaan_logistik_id', 'jenis', 'jumlah', 'keterangan', 'tanggal', 'idempotency_key'])]
 class MutasiStok extends Model
 {
     protected function casts(): array

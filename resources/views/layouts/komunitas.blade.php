@@ -55,6 +55,16 @@
                 <i data-lucide="clipboard-check"></i>Penugasan
             </a>
         @endif
+        @if (Route::has('komunitas.inventaris.index'))
+            <a href="{{ route('komunitas.inventaris.index') }}" class="{{ request()->routeIs('komunitas.inventaris.*') ? 'on' : '' }}">
+                <i data-lucide="boxes"></i>Inventaris
+            </a>
+        @endif
+        @if (Route::has('komunitas.permintaan-logistik.index'))
+            <a href="{{ route('komunitas.permintaan-logistik.index') }}" class="{{ request()->routeIs('komunitas.permintaan-logistik.*') ? 'on' : '' }}">
+                <i data-lucide="package-plus"></i>Permintaan Logistik
+            </a>
+        @endif
         {{-- F-03 Pemetaan Titik Banjir --}}
         @if (Route::has('komunitas.konfirmasi.index'))
             <a href="{{ route('komunitas.konfirmasi.index') }}" class="{{ request()->routeIs('komunitas.konfirmasi.*') ? 'on' : '' }}" aria-label="Konfirmasi Lapangan, {{ $jumlahKonfirmasiDiminta }} permintaan menunggu">
