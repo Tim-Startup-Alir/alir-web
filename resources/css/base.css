@@ -68,6 +68,32 @@
   .tbl td{padding:14px;border-bottom:1px solid var(--s-100);vertical-align:middle}
   .tbl tr:hover td{background:#FAFBFD}
   .tbl-wrap{overflow-x:auto}
+  .logistics-page .card.flat{padding:32px}
+  .logistics-table{font-size:16px}
+  .logistics-table th{font-size:13px;padding:18px 20px}
+  .logistics-table td{padding:20px}
+  .logistics-list-table{table-layout:fixed}
+  .logistics-list-table th,.logistics-list-table td{padding:14px 16px;vertical-align:middle}
+  .logistics-list-table .status-cell{min-width:174px;padding-right:12px!important;padding-left:12px!important;text-align:center;white-space:nowrap}
+  .logistics-list-table .action-cell{min-width:148px;padding-right:12px!important;padding-left:12px!important;text-align:right;white-space:nowrap}
+  .logistics-list-table .btn{height:40px;min-height:40px;padding-right:14px;padding-left:14px;font-size:14px}
+  .permintaan-status-badge{display:inline-flex;align-items:center;justify-content:center;max-width:100%;padding:5px 11px;border-radius:9999px;font-size:13px;font-weight:700;line-height:1.35;white-space:nowrap;box-shadow:none}
+  .permintaan-status-badge[data-status="draft"]{background:#F1F5F9;color:#475569}
+  .permintaan-status-badge[data-status="diajukan"]{background:#E0F2FE;color:#0369A1}
+  .permintaan-status-badge[data-status="disetujui"]{background:#DCFCE7;color:#166534}
+  .permintaan-status-badge[data-status="disetujui_sebagian"]{background:#FEF3C7;color:#92400E}
+  .permintaan-status-badge[data-status="didistribusikan"]{background:#EEF2FF;color:#4338CA}
+  .permintaan-status-badge[data-status="ditolak"],
+  .permintaan-status-badge[data-status="dibatalkan"]{background:#FEE2E2;color:#B91C1C}
+  .logistics-page .tag{height:30px;padding:0 13px;font-size:13px}
+  .logistics-page .btn{min-height:50px;padding-right:24px;padding-left:24px;font-size:15px}
+  .logistics-page .btn-lg{min-height:56px;font-size:16px}
+  .logistics-form .field>label{font-size:15px}
+  .logistics-input{height:54px!important;font-size:16px}
+  @media(max-width:720px){
+    .logistics-page .card.flat{padding:18px}
+    .logistics-table th,.logistics-table td{padding:15px}
+  }
 
   /* peta */
   .map{border-radius:var(--r-lg);overflow:hidden;background:#dfe7ee;position:relative;z-index:0}
@@ -78,7 +104,10 @@
 
   /* shell admin / komunitas */
   .shell{display:grid;grid-template-columns:260px 1fr;min-height:100vh;min-height:100dvh}
-  .side{background:var(--navy);color:#CBD5E1;padding:20px 14px;position:sticky;top:0;height:100vh;height:100dvh;overflow:auto;display:flex;flex-direction:column;gap:2px}
+  .side{background:var(--navy);color:#CBD5E1;padding:20px 14px;position:sticky;top:0;height:100vh;height:100dvh;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+  .side .role-c,.side .role-c>span:last-child,.side a,.side button.side-link,.side .ng,.side .ng-b,.side .ng-b>div{min-width:0}
+  .side .role-c>span:last-child{overflow-wrap:anywhere}
+  .side a .badge{flex:none}
   .side .brand{margin:0 8px 14px;color:#F5F7FA;font-size:20px}.side .brand .logo{width:32px;height:32px}
   .side h6{margin:14px 10px 6px;font-size:10px;letter-spacing:.14em;color:#64748B;font-weight:800}
   .side a,.side button.side-link{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:14px;font-weight:700;font-size:14px;color:#CBD5E1;cursor:pointer;transition:all .2s;width:100%;text-align:left}

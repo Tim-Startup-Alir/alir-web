@@ -70,12 +70,6 @@ return [
         'batas_kandidat_per_kelurahan' => 3,
     ],
 
-    // FR-10 / mockup Inventaris: level stok aman, menipis, kritis
-    'stok' => [
-        // kritis jika stok <= persen_kritis% dari stok_minimum (atau stok habis)
-        'persen_kritis' => (int) env('ALIR_STOK_PERSEN_KRITIS', 50),
-    ],
-
     // FR-14: batas minimum nominal donasi (rupiah); donasi hanya lewat wishlist
     'donasi' => [
         'nominal_minimum' => (int) env('ALIR_DONASI_MINIMUM', 10000),

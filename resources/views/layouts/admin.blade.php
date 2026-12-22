@@ -33,7 +33,7 @@
 
         {{-- F-02, F-03, F-04 & F-05 Grup Laporan --}}
         @php
-            $laporanGroupActive = request()->routeIs('admin.laporan.*', 'admin.peta-laporan.*', 'admin.penugasan.*');
+            $laporanGroupActive = request()->routeIs('admin.laporan.*', 'admin.peta-laporan.*', 'admin.penugasan.*', 'admin.permintaan-logistik.*');
             $verifikasiCount = \Illuminate\Support\Facades\Cache::remember('admin.sidebar.verifikasi_count', 30, function () {
                 return \App\Models\LaporanBanjir::where('status', 'menunggu_verifikasi')->count();
             });
@@ -45,6 +45,9 @@
             $laporanBaruBelumDibaca = auth()->user()->unreadNotifications()
                 ->where('type', \App\Notifications\LaporanBaruAdminNotification::class)->count();
             $totalLaporanBadge = $verifikasiCount + $penugasanCount;
+            $permintaanLogistikCount = \App\Models\PermintaanLogistik::where('status', 'diajukan')->count();
+            $permintaanLogistikBelumDibaca = auth()->user()->unreadNotifications()
+                ->where('type', \App\Notifications\PermintaanLogistikNotification::class)->count();
             $formatBadge = fn (int $n): string => $n > 99 ? '99+' : (string) $n;
         @endphp
         <div class="ng {{ $laporanGroupActive ? 'open has-on' : '' }}" id="nav-group-laporan">
@@ -75,6 +78,12 @@
                     <i data-lucide="search"></i>Cari Kode Laporan
                     @if ($laporanBaruBelumDibaca > 0)
                         <span class="badge">{{ $laporanBaruBelumDibaca }}</span>
+                    @endif
+                </a>
+                <a href="{{ route('admin.permintaan-logistik.index') }}" class="{{ request()->routeIs('admin.permintaan-logistik.*') ? 'on' : '' }}">
+                    <i data-lucide="package-check"></i>Permintaan Logistik
+                    @if ($permintaanLogistikCount > 0)
+                        <span class="badge badge-yellow" title="{{ $permintaanLogistikCount }} permintaan menunggu tindakan admin" aria-label="{{ $permintaanLogistikCount }} permintaan menunggu tindakan admin" dusk="nav-permintaan-logistik-notification-badge">{{ $formatBadge($permintaanLogistikCount) }}</span>
                     @endif
                 </a>
             </div></div>
@@ -159,7 +168,7 @@
                 <div class="xs muted">@yield('topbar_subtitle', 'Koordinasi penanganan banjir rob Kota Pekalongan')</div>
             </div>
             <div class="row" style="margin-left:auto">
-                <span class="tag navy hide-m" style="height:34px;padding:0 14px">Admin</span>
+                <span class="tag navy hide-m" style="height:34px;padding:0 14px">Tim Startup ALIR</span>
             </div>
         </header>
 
