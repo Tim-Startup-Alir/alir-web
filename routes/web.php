@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\CariLaporanController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\DokumentasiController as AdminDokumentasiController;
+use App\Http\Controllers\Admin\DonasiController as AdminDonasiController;
 use App\Http\Controllers\Admin\JadwalKesiapsiagaanController as AdminJadwalController;
 use App\Http\Controllers\Admin\KomunitasController as AdminKomunitasController;
 use App\Http\Controllers\Admin\KonfirmasiLapanganController as AdminKonfirmasiLapanganController;
@@ -25,6 +26,7 @@ use App\Http\Controllers\Komunitas\KonfirmasiLapanganController as KomunitasKonf
 use App\Http\Controllers\Komunitas\PenugasanRelawanController as KomunitasPenugasanRelawanController;
 use App\Http\Controllers\Komunitas\PermintaanLogistikController as KomunitasPermintaanLogistikController;
 use App\Http\Controllers\Komunitas\PoskoController as KomunitasPoskoController;
+use App\Http\Controllers\Komunitas\WishlistDonasiController as KomunitasWishlistDonasiController;
 use App\Http\Controllers\LacakLaporanController;
 use App\Http\Controllers\LaporanBanjirController;
 use App\Http\Controllers\ProfilKomunitasController;
@@ -33,6 +35,7 @@ use App\Http\Controllers\Publik\DonasiController;
 use App\Http\Controllers\Publik\EdukasiController;
 use App\Http\Controllers\Publik\GaleriController;
 use App\Http\Controllers\Publik\LandingController;
+use App\Http\Controllers\Publik\MidtransWebhookController;
 use App\Http\Controllers\Publik\PetaPublikController;
 use App\Http\Controllers\Publik\TransparansiController;
 use Illuminate\Support\Facades\Route;
@@ -43,6 +46,9 @@ Route::get('/', LandingController::class)->name('landing');
 Route::get('/transparansi', [TransparansiController::class, 'index'])->name('transparansi');
 Route::get('/cuaca', [CuacaController::class, 'index'])->name('cuaca');
 Route::get('/donasi', [DonasiController::class, 'index'])->name('donasi');
+Route::post('/donasi', [DonasiController::class, 'store'])->middleware('throttle:30,1')->name('donasi.store');
+Route::get('/donasi/wishlist/{wishlist}/gambar', [DonasiController::class, 'gambar'])->middleware('throttle:120,1')->name('donasi.wishlist.gambar');
+Route::post('/webhook/midtrans', MidtransWebhookController::class)->name('midtrans.webhook');
 Route::get('/edukasi', [EdukasiController::class, 'index'])->name('edukasi');
 Route::get('/edukasi/{konten}', [EdukasiController::class, 'show'])->where('konten', '[a-z0-9\-]+')->name('edukasi.show');
 
@@ -180,6 +186,11 @@ Route::prefix('admin')
             ->whereNumber('permintaan')->name('permintaan-logistik.approve');
         Route::post('permintaan-logistik/{permintaan}/tolak', [AdminPermintaanLogistikController::class, 'reject'])
             ->whereNumber('permintaan')->name('permintaan-logistik.reject');
+
+        // F-07 PBI-021: verifikasi donasi dan alokasi donasi umum
+        Route::get('donasi', [AdminDonasiController::class, 'index'])->name('donasi.index');
+        Route::post('donasi/{transaksi}/alokasi', [AdminDonasiController::class, 'alokasi'])
+            ->whereNumber('transaksi')->name('donasi.alokasi');
     });
 
 Route::prefix('komunitas')
@@ -248,4 +259,12 @@ Route::prefix('komunitas')
         Route::get('dokumentasi/{dokumentasi}/perbaiki', [KomunitasDokumentasiController::class, 'edit'])->name('dokumentasi.edit');
         Route::put('dokumentasi/{dokumentasi}', [KomunitasDokumentasiController::class, 'update'])->middleware('throttle:10,1')->name('dokumentasi.update');
         Route::delete('dokumentasi/{dokumentasi}', [KomunitasDokumentasiController::class, 'destroy'])->middleware('throttle:20,1')->name('dokumentasi.destroy');
+
+        // F-07 Wishlist kebutuhan dan realisasi pembelian (PBI-019)
+        Route::resource('wishlist', KomunitasWishlistDonasiController::class);
+        Route::patch('wishlist/{wishlist}/tutup', [KomunitasWishlistDonasiController::class, 'tutup'])->name('wishlist.tutup');
+        Route::get('wishlist/{wishlist}/gambar', [KomunitasWishlistDonasiController::class, 'gambar'])->name('wishlist.gambar');
+        Route::post('wishlist/{wishlist}/realisasi', [KomunitasWishlistDonasiController::class, 'catatRealisasi'])->name('wishlist.realisasi.store');
+        Route::get('wishlist/{wishlist}/realisasi/{realisasi}/nota', [KomunitasWishlistDonasiController::class, 'notaRealisasi'])
+            ->name('wishlist.realisasi.nota');
     });

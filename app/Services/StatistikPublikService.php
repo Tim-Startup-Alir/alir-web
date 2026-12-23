@@ -99,6 +99,7 @@ class StatistikPublikService
         return WishlistDonasi::query()
             ->with(['komunitasRelawan:id,nama'])
             ->withSum(['transaksiDonasi as dana_terkumpul_sum' => fn ($q) => $q->where('status_pembayaran', 'berhasil')], 'nominal')
+            ->withSum(['alokasiDonasi as alokasi_umum_sum' => fn ($q) => $q->where('otomatis', false)], 'nominal')
             ->where('status', 'aktif')
             ->orderByRaw("CASE urgensi WHEN 'kritis' THEN 0 WHEN 'mendesak' THEN 1 ELSE 2 END")
             ->latest('id')
@@ -106,7 +107,7 @@ class StatistikPublikService
             ->get()
             ->map(function (WishlistDonasi $w): array {
                 $targetDana = max(1, $w->harga_satuan * $w->target_jumlah);
-                $terkumpul = (int) ($w->dana_terkumpul_sum ?? 0);
+                $terkumpul = (int) ($w->dana_terkumpul_sum ?? 0) + (int) ($w->alokasi_umum_sum ?? 0);
                 $persen = min(100, (int) round(($terkumpul / $targetDana) * 100));
 
                 return [

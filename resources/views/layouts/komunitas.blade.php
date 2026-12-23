@@ -65,6 +65,11 @@
                 <i data-lucide="package-plus"></i>Permintaan Logistik
             </a>
         @endif
+        @if (Route::has('komunitas.wishlist.index'))
+            <a href="{{ route('komunitas.wishlist.index') }}" class="{{ request()->routeIs('komunitas.wishlist.*') ? 'on' : '' }}">
+                <i data-lucide="heart-handshake"></i>Wishlist &amp; Realisasi
+            </a>
+        @endif
         {{-- F-03 Pemetaan Titik Banjir --}}
         @if (Route::has('komunitas.konfirmasi.index'))
             <a href="{{ route('komunitas.konfirmasi.index') }}" class="{{ request()->routeIs('komunitas.konfirmasi.*') ? 'on' : '' }}" aria-label="Konfirmasi Lapangan, {{ $jumlahKonfirmasiDiminta }} permintaan menunggu">

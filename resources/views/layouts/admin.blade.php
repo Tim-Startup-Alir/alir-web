@@ -145,6 +145,23 @@
             </div></div>
         </div>
 
+        {{-- F-07 Wishlist dan Donasi --}}
+        @if (Route::has('admin.donasi.index'))
+            @php
+                $antreanAlokasiUmum = \App\Models\TransaksiDonasi::query()
+                    ->whereNull('wishlist_donasi_id')
+                    ->where('status_pembayaran', 'berhasil')
+                    ->withSum('alokasiDonasi as total_teralokasi_sum', 'nominal')
+                    ->get()
+                    ->filter(fn ($t) => (int) $t->nominal > (int) ($t->total_teralokasi_sum ?? 0))
+                    ->count();
+            @endphp
+            <a href="{{ route('admin.donasi.index') }}" class="{{ request()->routeIs('admin.donasi.*') ? 'on' : '' }}">
+                <i data-lucide="heart-handshake"></i>Donasi &amp; Alokasi
+                @if ($antreanAlokasiUmum > 0)<span class="badge badge-yellow">{{ $antreanAlokasiUmum }}</span>@endif
+            </a>
+        @endif
+
         <div style="margin-top:auto;padding-top:20px">
             <a href="{{ url('/') }}">
                 <i data-lucide="globe"></i>Lihat situs publik

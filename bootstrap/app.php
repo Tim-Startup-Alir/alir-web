@@ -21,6 +21,11 @@ return Application::configure(basePath: dirname(__DIR__))
             'password.changed' => EnsurePasswordChanged::class,
         ]);
 
+        // Webhook Midtrans dikirim langsung oleh server Midtrans tanpa CSRF token
+        $middleware->validateCsrfTokens(except: [
+            'webhook/midtrans',
+        ]);
+
         $middleware->redirectUsersTo(function (Request $request) {
             $user = $request->user();
 
