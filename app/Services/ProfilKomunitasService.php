@@ -66,6 +66,8 @@ class ProfilKomunitasService
 
             AuditLog::catat('profil.ubah', $komunitas, "Memperbarui profil dan posko utama {$komunitas->nama}", $actor);
 
+            app(PoskoKomunitasService::class)->bersihkanCachePublik();
+
             return $komunitas->refresh();
         });
     }

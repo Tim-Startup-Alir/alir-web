@@ -47,6 +47,11 @@
                 <i data-lucide="map-pin"></i>Profil &amp; Posko
             </a>
         @endif
+        @if (Route::has('komunitas.posko.index'))
+            <a href="{{ route('komunitas.posko.index') }}" class="{{ request()->routeIs('komunitas.posko.*') ? 'on' : '' }}" dusk="menu-komunitas-posko">
+                <i data-lucide="tent"></i>Posko &amp; Area Layanan
+            </a>
+        @endif
         @if (Route::has('komunitas.jadwal.index'))
             <a href="{{ route('komunitas.jadwal.index') }}" class="{{ request()->routeIs('komunitas.jadwal.*') ? 'on' : '' }}">
                 <i data-lucide="calendar-clock"></i>Jadwal Siaga
@@ -55,6 +60,16 @@
         @if (Route::has('komunitas.penugasan.index'))
             <a href="{{ route('komunitas.penugasan.index') }}" class="{{ request()->routeIs('komunitas.penugasan.*') ? 'on' : '' }}">
                 <i data-lucide="clipboard-check"></i>Penugasan
+            </a>
+        @endif
+        @if (Route::has('komunitas.inventaris.index'))
+            <a href="{{ route('komunitas.inventaris.index') }}" class="{{ request()->routeIs('komunitas.inventaris.*') ? 'on' : '' }}">
+                <i data-lucide="boxes"></i>Inventaris
+            </a>
+        @endif
+        @if (Route::has('komunitas.permintaan-logistik.index'))
+            <a href="{{ route('komunitas.permintaan-logistik.index') }}" class="{{ request()->routeIs('komunitas.permintaan-logistik.*') ? 'on' : '' }}">
+                <i data-lucide="package-plus"></i>Permintaan Logistik
             </a>
         @endif
         {{-- F-03 Pemetaan Titik Banjir --}}

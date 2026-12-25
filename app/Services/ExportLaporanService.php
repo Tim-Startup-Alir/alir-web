@@ -241,6 +241,7 @@ class ExportLaporanService
         $mutasi = DB::table('mutasi_stok')->select('inventaris_id')
             ->selectRaw("SUM(CASE WHEN jenis = 'masuk' THEN jumlah ELSE 0 END) AS stok_masuk")
             ->selectRaw("SUM(CASE WHEN jenis = 'keluar' THEN jumlah ELSE 0 END) AS stok_keluar")
+            ->when($filter['date_to'] ?? null, fn (\Illuminate\Database\Query\Builder $q, string $tanggal) => $q->whereDate('mutasi_stok.tanggal', '<=', $tanggal))
             ->groupBy('inventaris_id');
 
         $query = Inventaris::query()

@@ -10,6 +10,7 @@ use App\Http\Controllers\Admin\KomunitasController as AdminKomunitasController;
 use App\Http\Controllers\Admin\KonfirmasiLapanganController as AdminKonfirmasiLapanganController;
 use App\Http\Controllers\Admin\KontenEdukasiController as AdminKontenEdukasiController;
 use App\Http\Controllers\Admin\PenugasanRelawanController as AdminPenugasanRelawanController;
+use App\Http\Controllers\Admin\PermintaanLogistikController as AdminPermintaanLogistikController;
 use App\Http\Controllers\Admin\PetaLaporanController;
 use App\Http\Controllers\Admin\TemplateWhatsappController;
 use App\Http\Controllers\Admin\VerifikasiLaporanController;
@@ -22,9 +23,12 @@ use App\Http\Controllers\Auth\RegisteredKomunitasController;
 use App\Http\Controllers\Komunitas\DashboardController as KomunitasDashboardController;
 use App\Http\Controllers\Komunitas\DokumentasiController as KomunitasDokumentasiController;
 use App\Http\Controllers\Komunitas\ExportLaporanController as KomunitasExportLaporanController;
+use App\Http\Controllers\Komunitas\InventarisController as KomunitasInventarisController;
 use App\Http\Controllers\Komunitas\JadwalKesiapsiagaanController as KomunitasJadwalController;
 use App\Http\Controllers\Komunitas\KonfirmasiLapanganController as KomunitasKonfirmasiLapanganController;
 use App\Http\Controllers\Komunitas\PenugasanRelawanController as KomunitasPenugasanRelawanController;
+use App\Http\Controllers\Komunitas\PermintaanLogistikController as KomunitasPermintaanLogistikController;
+use App\Http\Controllers\Komunitas\PoskoController as KomunitasPoskoController;
 use App\Http\Controllers\LacakLaporanController;
 use App\Http\Controllers\LaporanBanjirController;
 use App\Http\Controllers\NotifikasiController;
@@ -33,11 +37,15 @@ use App\Http\Controllers\Publik\CuacaController;
 use App\Http\Controllers\Publik\DonasiController;
 use App\Http\Controllers\Publik\EdukasiController;
 use App\Http\Controllers\Publik\GaleriController;
+use App\Http\Controllers\Publik\LandingController;
+use App\Http\Controllers\Publik\PetaPublikController;
+use App\Http\Controllers\Publik\TransparansiController;
 use Illuminate\Support\Facades\Route;
 
-// Halaman publik. Beranda + modal Lapor Banjir = F-02 (PBI-004/005/006);
-// Cuaca, Donasi, Edukasi: tampilan FE saja (data contoh), tinggal diisi pemilik PBI masing-masing.
-Route::view('/', 'landing.index')->name('landing');
+// Halaman publik. Beranda + Peta Publik + Transparansi (F-09) & modal Lapor Banjir (F-02);
+// Cuaca menggunakan BMKG API; Donasi frontend siap disambungkan ke payment gateway.
+Route::get('/', LandingController::class)->name('landing');
+Route::get('/transparansi', [TransparansiController::class, 'index'])->name('transparansi');
 Route::get('/cuaca', [CuacaController::class, 'index'])->name('cuaca');
 Route::get('/donasi', [DonasiController::class, 'index'])->name('donasi');
 Route::get('/edukasi', [EdukasiController::class, 'index'])->name('edukasi');
@@ -46,6 +54,10 @@ Route::get('/edukasi/{konten}', [EdukasiController::class, 'show'])->where('kont
 // F-08 Galeri aksi relawan (PBI-023): hanya dokumentasi yang disetujui
 Route::get('/galeri', [GaleriController::class, 'index'])->name('galeri');
 Route::get('/galeri/{dokumentasi}/media', [GaleriController::class, 'media'])->middleware('throttle:120,1')->name('galeri.media');
+
+// F-09 Peta Publik & Transparansi (NFR-12, NFR-13: endpoint publik ber-throttle & tanpa data pribadi)
+Route::get('/peta/laporan', [PetaPublikController::class, 'laporan'])->middleware('throttle:60,1')->name('publik.peta.laporan');
+Route::get('/peta/posko', [PetaPublikController::class, 'posko'])->middleware('throttle:60,1')->name('publik.peta.posko');
 
 // F-02 Pelaporan Banjir publik tanpa login (NFR-02: CAPTCHA + rate limit)
 Route::post('/lapor', [LaporanBanjirController::class, 'store'])->middleware('throttle:lapor-banjir')->name('lapor.store');
@@ -175,6 +187,15 @@ Route::prefix('admin')
         Route::delete('penugasan/{penugasan}', [AdminPenugasanRelawanController::class, 'destroy'])->name('penugasan.destroy');
         Route::post('penugasan/{penugasan}/batalkan', [AdminPenugasanRelawanController::class, 'batalkan'])->name('penugasan.batalkan');
         Route::post('penugasan/{penugasan}/alihkan', [AdminPenugasanRelawanController::class, 'alihkan'])->name('penugasan.alihkan');
+
+        // F-06 PBI-018: peninjauan dan keputusan permintaan logistik
+        Route::get('permintaan-logistik', [AdminPermintaanLogistikController::class, 'index'])->name('permintaan-logistik.index');
+        Route::get('permintaan-logistik/{permintaan}', [AdminPermintaanLogistikController::class, 'show'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.show');
+        Route::post('permintaan-logistik/{permintaan}/setujui', [AdminPermintaanLogistikController::class, 'approve'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.approve');
+        Route::post('permintaan-logistik/{permintaan}/tolak', [AdminPermintaanLogistikController::class, 'reject'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.reject');
     });
 
 Route::prefix('komunitas')
@@ -202,8 +223,40 @@ Route::prefix('komunitas')
         Route::patch('penugasan/{penugasan}/progres', [KomunitasPenugasanRelawanController::class, 'progres'])
             ->name('penugasan.progres');
 
+        // F-06 PBI-016 Inventaris dan mutasi stok komunitas
+        Route::get('inventaris/{inventaris}/mutasi/{jenis}', [KomunitasInventarisController::class, 'formMutasi'])
+            ->whereIn('jenis', ['masuk', 'keluar'])->name('inventaris.mutasi.form');
+        Route::post('inventaris/{inventaris}/mutasi/{jenis}', [KomunitasInventarisController::class, 'storeMutasi'])
+            ->whereIn('jenis', ['masuk', 'keluar'])->name('inventaris.mutasi.store');
+        Route::resource('inventaris', KomunitasInventarisController::class);
+
+        // F-06 PBI-017/018: pengajuan, pembatalan, dan pencatatan distribusi
+        Route::get('permintaan-logistik', [KomunitasPermintaanLogistikController::class, 'index'])->name('permintaan-logistik.index');
+        Route::get('permintaan-logistik/ajukan', [KomunitasPermintaanLogistikController::class, 'create'])->name('permintaan-logistik.create');
+        Route::post('permintaan-logistik', [KomunitasPermintaanLogistikController::class, 'store'])->name('permintaan-logistik.store');
+        Route::get('permintaan-logistik/{permintaan}/edit', [KomunitasPermintaanLogistikController::class, 'edit'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.edit');
+        Route::put('permintaan-logistik/{permintaan}', [KomunitasPermintaanLogistikController::class, 'update'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.update');
+        Route::patch('permintaan-logistik/{permintaan}/ajukan', [KomunitasPermintaanLogistikController::class, 'submit'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.submit');
+        Route::patch('permintaan-logistik/{permintaan}/kembalikan-ke-draft', [KomunitasPermintaanLogistikController::class, 'revertToDraft'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.revert-to-draft');
+        Route::get('permintaan-logistik/{permintaan}/distribusi', [KomunitasPermintaanLogistikController::class, 'createDistribution'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.distribusi.create');
+        Route::post('permintaan-logistik/{permintaan}/distribusi', [KomunitasPermintaanLogistikController::class, 'storeDistribution'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.distribusi.store');
+        Route::patch('permintaan-logistik/{permintaan}/batalkan', [KomunitasPermintaanLogistikController::class, 'cancel'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.cancel');
+        Route::get('permintaan-logistik/{permintaan}', [KomunitasPermintaanLogistikController::class, 'show'])
+            ->whereNumber('permintaan')->name('permintaan-logistik.show');
+
         Route::get('profil/{komunitas?}', [ProfilKomunitasController::class, 'editKomunitas'])->name('profil.edit');
         Route::put('profil/{komunitas?}', [ProfilKomunitasController::class, 'updateKomunitas'])->name('profil.update');
+
+        // F-09 (PBI-9.2): CRUD posko & persetujuan tampil publik
+        Route::resource('posko', KomunitasPoskoController::class)->except(['show']);
+        Route::patch('posko-izin-publik', [KomunitasPoskoController::class, 'toggleIzinPublik'])->name('posko.izin-publik');
 
         Route::get('jadwal-kesiapsiagaan', [KomunitasJadwalController::class, 'index'])->name('jadwal.index');
 

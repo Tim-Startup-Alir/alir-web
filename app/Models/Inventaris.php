@@ -23,6 +23,23 @@ class Inventaris extends Model
         ];
     }
 
+    protected function satuanPerluDiperbarui(): Attribute
+    {
+        return Attribute::get(fn (): bool => $this->satuanMengandungAngka());
+    }
+
+    protected function satuanTampilan(): Attribute
+    {
+        return Attribute::get(fn (): string => $this->satuanMengandungAngka()
+            ? 'Satuan perlu diperbarui'
+            : (string) $this->getAttribute('satuan'));
+    }
+
+    private function satuanMengandungAngka(): bool
+    {
+        return preg_match('/\d/', (string) $this->getAttribute('satuan')) === 1;
+    }
+
     public function komunitasRelawan(): BelongsTo
     {
         return $this->belongsTo(KomunitasRelawan::class);
@@ -44,6 +61,11 @@ class Inventaris extends Model
     protected function stok(): Attribute
     {
         return Attribute::get(function (): int {
+            if (array_key_exists('jumlah_masuk', $this->attributes)
+                && array_key_exists('jumlah_keluar', $this->attributes)) {
+                return (int) $this->attributes['jumlah_masuk'] - (int) $this->attributes['jumlah_keluar'];
+            }
+
             $masuk = (int) $this->mutasiStok()->where('jenis', 'masuk')->sum('jumlah');
             $keluar = (int) $this->mutasiStok()->where('jenis', 'keluar')->sum('jumlah');
 
@@ -52,19 +74,20 @@ class Inventaris extends Model
     }
 
     /**
-     * Level stok untuk indikator di halaman Inventaris: aman, menipis, atau kritis.
-     * kritis  : stok habis, atau stok <= persen_kritis% dari stok_minimum (config/alir.php)
-     * menipis : stok <= stok_minimum
+     * Level stok untuk indikator inventaris sesuai batas minimum komunitas.
+     * kritis  : stok habis or at/below the configured critical threshold
+     * menipis : stok positif dan <= stok_minimum
      * aman    : selain itu
      */
     protected function levelStok(): Attribute
     {
         return Attribute::get(function (): string {
             $stok = $this->stok;
-            $batasKritis = intdiv($this->stok_minimum * config('alir.stok.persen_kritis'), 100);
+            $persenKritis = (int) config('alir.stok.persen_kritis', 50);
 
             return match (true) {
-                $stok <= 0 || $stok <= $batasKritis => 'kritis',
+                $stok <= 0 => 'kritis',
+                $stok * 100 <= $this->stok_minimum * $persenKritis => 'kritis',
                 $stok <= $this->stok_minimum => 'menipis',
                 default => 'aman',
             };

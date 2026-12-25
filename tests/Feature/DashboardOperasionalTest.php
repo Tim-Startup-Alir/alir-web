@@ -168,6 +168,29 @@ test('stok agregat memakai mutasi masuk keluar dan tetap menampilkan level kriti
     });
 });
 
+test('filter periode stok menghitung saldo sampai tanggal akhir termasuk saldo awal', function () {
+    $komunitas = KomunitasRelawan::firstOrFail();
+    $inventaris = Inventaris::create([
+        'komunitas_relawan_id' => $komunitas->id,
+        'nama_barang' => 'Stok saldo awal',
+        'kategori' => 'pangan',
+        'satuan' => 'dus',
+        'stok_minimum' => 10,
+    ]);
+    MutasiStok::create(['inventaris_id' => $inventaris->id, 'jenis' => 'masuk', 'jumlah' => 12, 'tanggal' => '2026-04-01']);
+    MutasiStok::create(['inventaris_id' => $inventaris->id, 'jenis' => 'keluar', 'jumlah' => 4, 'tanggal' => '2026-04-09']);
+    MutasiStok::create(['inventaris_id' => $inventaris->id, 'jenis' => 'masuk', 'jumlah' => 99, 'tanggal' => '2026-04-11']);
+    $admin = User::where('role', User::ROLE_ADMIN)->firstOrFail();
+
+    $ringkasan = app(DashboardOperasionalService::class)->ringkasan([
+        'date_from' => '2026-04-08',
+        'date_to' => '2026-04-10',
+    ], $admin);
+    $item = collect($ringkasan['inventaris']['items'])->firstWhere('id', $inventaris->id);
+
+    expect((int) $item->stok_saat_ini)->toBe(8)->and($item->level)->toBe('menipis');
+});
+
 test('level stok agregat sama dengan accessor model untuk aman menipis kritis dan nol', function () {
     $komunitas = KomunitasRelawan::firstOrFail();
     $admin = User::where('role', User::ROLE_ADMIN)->firstOrFail();

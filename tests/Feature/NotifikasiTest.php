@@ -137,6 +137,7 @@ test('method hook logistik hanya memberi tahu penerima yang tepat', function () 
     $permintaan = PermintaanLogistik::query()->create([
         'komunitas_relawan_id' => $komunitas->id,
         'penugasan_id' => $tugas->id,
+        'status' => 'diajukan',
     ]);
     $service = app(NotifikasiService::class);
 

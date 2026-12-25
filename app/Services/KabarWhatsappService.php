@@ -103,8 +103,12 @@ class KabarWhatsappService
     public function konfirmasiTerkirim(KabarWhatsapp $kabar, User $admin): KabarWhatsapp
     {
         $kabar = DB::transaction(function () use ($kabar, $admin): KabarWhatsapp {
+            $laporan = LaporanBanjir::query()->lockForUpdate()->findOrFail($kabar->laporan_banjir_id);
             $terkunci = KabarWhatsapp::query()->lockForUpdate()->findOrFail($kabar->id);
-            $laporan = LaporanBanjir::query()->lockForUpdate()->findOrFail($terkunci->laporan_banjir_id);
+
+            if ($terkunci->laporan_banjir_id !== $laporan->id) {
+                throw new DomainException('Kabar tidak lagi terhubung ke laporan ini.');
+            }
 
             if ($terkunci->status_pengiriman !== KabarWhatsapp::STATUS_MENUNGGU_KONFIRMASI) {
                 throw new DomainException('Kabar ini tidak menunggu konfirmasi.');

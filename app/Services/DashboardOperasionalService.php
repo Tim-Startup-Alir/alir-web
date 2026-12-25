@@ -133,7 +133,6 @@ class DashboardOperasionalService
     {
         $mutasi = DB::table('mutasi_stok')->select('inventaris_id')
             ->selectRaw("SUM(CASE WHEN jenis = 'masuk' THEN jumlah ELSE -jumlah END) as stok_saat_ini")
-            ->when($filter['date_from'], fn ($q, $date) => $q->whereDate('tanggal', '>=', $date))
             ->when($filter['date_to'], fn ($q, $date) => $q->whereDate('tanggal', '<=', $date))->groupBy('inventaris_id');
         $persenKritis = (int) config('alir.stok.persen_kritis');
 

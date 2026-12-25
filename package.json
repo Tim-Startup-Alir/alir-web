@@ -19,6 +19,7 @@
     "dependencies": {
         "chart.js": "^4.6.2",
         "leaflet": "^1.9.4",
+        "leaflet.markercluster": "^1.5.3",
         "nprogress": "^0.2.0"
     }
 }

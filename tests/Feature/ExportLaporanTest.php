@@ -160,8 +160,16 @@ test('modul logistik mengekspor stok agregat dan distribusi berfilter tanggal', 
         'nama_barang' => 'Air minum', 'kategori' => 'pangan', 'satuan' => 'dus', 'stok_minimum' => 10,
     ]);
     MutasiStok::create([
+        'inventaris_id' => $inventaris->id, 'jenis' => 'masuk', 'jumlah' => 10,
+        'tanggal' => '2026-04-01 09:00:00',
+    ]);
+    MutasiStok::create([
         'inventaris_id' => $inventaris->id, 'jenis' => 'masuk', 'jumlah' => 20,
         'tanggal' => '2026-04-10 09:00:00',
+    ]);
+    MutasiStok::create([
+        'inventaris_id' => $inventaris->id, 'jenis' => 'keluar', 'jumlah' => 5,
+        'tanggal' => '2026-04-11 09:00:00',
     ]);
     $profil->distribusiBantuan()->create([
         'item' => 'Air minum', 'jumlah' => 4, 'tanggal' => '2026-04-10',
@@ -172,7 +180,7 @@ test('modul logistik mengekspor stok agregat dan distribusi berfilter tanggal', 
     $data = app(ExportLaporanService::class)->ringkasan('logistik', [
         'date_from' => '2026-04-10', 'date_to' => '2026-04-10',
     ], $admin);
-    expect($data['sheets']['Stok'][0]['Stok saat ini'])->toBe(20)
+    expect($data['sheets']['Stok'][0]['Stok saat ini'])->toBe(30)
         ->and($data['sheets']['Distribusi'])->toHaveCount(1)
         ->and($data['sheets']['Distribusi'][0]['Jumlah'])->toBe(4);
 });
