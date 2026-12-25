@@ -65,6 +65,9 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perHour((int) config('alir.laporan.lacak_per_jam', 60))->by('lacak-jam|'.$request->ip())->response($tolak),
             ];
         });
-        RateLimiter::for('cek-lokasi',fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
+        RateLimiter::for('cek-lokasi', fn (Request $request) => Limit::perMinute(60)->by($request->ip()));
+        RateLimiter::for('ekspor-laporan', fn (Request $request) => Limit::perMinute(
+            max(1, (int) config('alir.ekspor.batas_per_menit', 10)),
+        )->by('ekspor|'.($request->user()?->id ?? $request->ip())));
     }
 }

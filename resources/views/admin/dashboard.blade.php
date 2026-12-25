@@ -64,4 +64,8 @@
             </div>
         @endif
     </div>
+    @php($admin = true)
+    @php($routePrefix = 'admin')
+    @php($routeDashboard = route('admin.dashboard'))
+    @include('dashboard.operasional')
 @endsection

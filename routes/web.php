@@ -3,13 +3,16 @@
 use App\Http\Controllers\Admin\CariLaporanController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\DokumentasiController as AdminDokumentasiController;
+use App\Http\Controllers\Admin\ExportLaporanController as AdminExportLaporanController;
 use App\Http\Controllers\Admin\JadwalKesiapsiagaanController as AdminJadwalController;
+use App\Http\Controllers\Admin\KabarWhatsappController;
 use App\Http\Controllers\Admin\KomunitasController as AdminKomunitasController;
 use App\Http\Controllers\Admin\KonfirmasiLapanganController as AdminKonfirmasiLapanganController;
 use App\Http\Controllers\Admin\KontenEdukasiController as AdminKontenEdukasiController;
 use App\Http\Controllers\Admin\PenugasanRelawanController as AdminPenugasanRelawanController;
 use App\Http\Controllers\Admin\PermintaanLogistikController as AdminPermintaanLogistikController;
 use App\Http\Controllers\Admin\PetaLaporanController;
+use App\Http\Controllers\Admin\TemplateWhatsappController;
 use App\Http\Controllers\Admin\VerifikasiLaporanController;
 use App\Http\Controllers\Admin\WilayahController as AdminWilayahController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
@@ -19,6 +22,7 @@ use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\RegisteredKomunitasController;
 use App\Http\Controllers\Komunitas\DashboardController as KomunitasDashboardController;
 use App\Http\Controllers\Komunitas\DokumentasiController as KomunitasDokumentasiController;
+use App\Http\Controllers\Komunitas\ExportLaporanController as KomunitasExportLaporanController;
 use App\Http\Controllers\Komunitas\InventarisController as KomunitasInventarisController;
 use App\Http\Controllers\Komunitas\JadwalKesiapsiagaanController as KomunitasJadwalController;
 use App\Http\Controllers\Komunitas\KonfirmasiLapanganController as KomunitasKonfirmasiLapanganController;
@@ -27,6 +31,7 @@ use App\Http\Controllers\Komunitas\PermintaanLogistikController as KomunitasPerm
 use App\Http\Controllers\Komunitas\PoskoController as KomunitasPoskoController;
 use App\Http\Controllers\LacakLaporanController;
 use App\Http\Controllers\LaporanBanjirController;
+use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\ProfilKomunitasController;
 use App\Http\Controllers\Publik\CuacaController;
 use App\Http\Controllers\Publik\DonasiController;
@@ -117,6 +122,17 @@ Route::prefix('admin')
     ->middleware(['auth', 'active', 'password.changed', 'role:admin'])
     ->group(function () {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
+        Route::get('ekspor-laporan', AdminExportLaporanController::class)->middleware('throttle:ekspor-laporan')->name('ekspor.laporan');
+        Route::get('notifikasi', [NotifikasiController::class, 'index'])->name('notifikasi.index');
+        Route::patch('notifikasi/{notification}/baca', [NotifikasiController::class, 'baca'])->name('notifikasi.baca');
+        Route::post('notifikasi/baca-semua', [NotifikasiController::class, 'bacaSemua'])->name('notifikasi.baca-semua');
+        Route::get('kabar-whatsapp', [KabarWhatsappController::class, 'index'])->name('kabar-whatsapp.index');
+        Route::get('kabar-whatsapp/{laporan}', [KabarWhatsappController::class, 'show'])->name('kabar-whatsapp.show');
+        Route::post('kabar-whatsapp/{laporan}', [KabarWhatsappController::class, 'kirim'])->middleware('throttle:30,1')->name('kabar-whatsapp.kirim');
+        Route::post('kabar-whatsapp/log/{kabar}/konfirmasi', [KabarWhatsappController::class, 'konfirmasi'])->middleware('throttle:30,1')->name('kabar-whatsapp.konfirmasi');
+        Route::resource('template-whatsapp', TemplateWhatsappController::class)
+            ->parameters(['template-whatsapp' => 'templateWhatsapp'])
+            ->except(['show']);
 
         // F-02 & F-03 Pelaporan dan Pemetaan Titik Banjir
         Route::get('laporan/cari', CariLaporanController::class)->name('laporan.cari');
@@ -187,6 +203,10 @@ Route::prefix('komunitas')
     ->middleware(['auth', 'active', 'verified', 'password.changed', 'role:komunitas_relawan'])
     ->group(function () {
         Route::get('/', [KomunitasDashboardController::class, 'index'])->name('dashboard');
+        Route::get('ekspor-laporan', KomunitasExportLaporanController::class)->middleware('throttle:ekspor-laporan')->name('ekspor.laporan');
+        Route::get('notifikasi', [NotifikasiController::class, 'index'])->name('notifikasi.index');
+        Route::patch('notifikasi/{notification}/baca', [NotifikasiController::class, 'baca'])->name('notifikasi.baca');
+        Route::post('notifikasi/baca-semua', [NotifikasiController::class, 'bacaSemua'])->name('notifikasi.baca-semua');
 
         Route::get('konfirmasi-lapangan', [KomunitasKonfirmasiLapanganController::class, 'index'])->name('konfirmasi.index');
         Route::get('konfirmasi-lapangan/{laporan}', [KomunitasKonfirmasiLapanganController::class, 'show'])->name('konfirmasi.show');

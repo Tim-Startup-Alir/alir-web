@@ -70,6 +70,23 @@ return [
         'batas_kandidat_per_kelurahan' => 3,
     ],
 
+    // FR-10 / mockup Inventaris: level stok aman, menipis, kritis
+    'stok' => [
+        // kritis jika stok <= persen_kritis% dari stok_minimum (atau stok habis)
+        'persen_kritis' => (int) env('ALIR_STOK_PERSEN_KRITIS', 50),
+    ],
+
+    'dashboard' => [
+        'batas_penugasan_menunggu_jam' => (int) env('ALIR_DASHBOARD_PENUGASAN_TERLAMBAT_JAM', 2),
+        'batas_laporan_mendesak_jam' => (int) env('ALIR_DASHBOARD_LAPORAN_MENDESAK_JAM', 3),
+        'per_halaman' => (int) env('ALIR_DASHBOARD_PER_HALAMAN', 10),
+    ],
+
+    'ekspor' => [
+        'batas_per_menit' => (int) env('ALIR_EKSPOR_PER_MENIT', 10),
+        'baris_maks_pdf' => (int) env('ALIR_EKSPOR_BARIS_MAKS_PDF', 500),
+    ],
+
     // FR-14: batas minimum nominal donasi (rupiah); donasi hanya lewat wishlist
     'donasi' => [
         'nominal_minimum' => (int) env('ALIR_DONASI_MINIMUM', 10000),

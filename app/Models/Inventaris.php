@@ -75,7 +75,7 @@ class Inventaris extends Model
 
     /**
      * Level stok untuk indikator inventaris sesuai batas minimum komunitas.
-     * kritis  : stok habis
+     * kritis  : stok habis or at/below the configured critical threshold
      * menipis : stok positif dan <= stok_minimum
      * aman    : selain itu
      */
@@ -83,9 +83,11 @@ class Inventaris extends Model
     {
         return Attribute::get(function (): string {
             $stok = $this->stok;
+            $persenKritis = (int) config('alir.stok.persen_kritis', 50);
 
             return match (true) {
                 $stok <= 0 => 'kritis',
+                $stok * 100 <= $this->stok_minimum * $persenKritis => 'kritis',
                 $stok <= $this->stok_minimum => 'menipis',
                 default => 'aman',
             };

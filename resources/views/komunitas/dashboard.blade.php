@@ -63,4 +63,8 @@
             @endif
         </div>
     </div>
+    @php($admin = false)
+    @php($routePrefix = 'komunitas')
+    @php($routeDashboard = route('komunitas.dashboard'))
+    @include('dashboard.operasional')
 @endsection

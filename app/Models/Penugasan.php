@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Cache;
 class Penugasan extends Model
 {
     use SoftDeletes;
+
     public const STAGE = ['menunggu', 'diterima', 'ditolak', 'menuju_lokasi', 'ditangani', 'selesai', 'dibatalkan'];
 
     /**

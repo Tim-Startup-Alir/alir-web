@@ -3,11 +3,12 @@
 use App\Services\BmkgCuacaService;
 use App\Services\BmkgMaritimService;
 use Carbon\Carbon;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
-uses(TestCase::class);
+uses(TestCase::class, RefreshDatabase::class);
 
 beforeEach(function () {
     config(['cache.default' => 'array', 'alir.cuaca.driver' => 'bmkg']);

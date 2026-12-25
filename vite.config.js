@@ -10,6 +10,7 @@ export default defineConfig({
                 'resources/css/app.css',
                 'resources/js/app.js',
                 'resources/js/landing/index.js',
+                'resources/js/dashboard-operasional.js',
                 'resources/js/landing/peta-publik.js',
                 'resources/js/landing/transparansi-chart.js',
                 'resources/js/komunitas/posko-picker.js',
