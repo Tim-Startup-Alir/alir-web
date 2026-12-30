@@ -53,6 +53,19 @@ class WishlistDonasi extends Model
         return $this->hasMany(RealisasiPembelian::class);
     }
 
+    public function alokasiDonasi(): HasMany
+    {
+        return $this->hasMany(AlokasiDonasi::class);
+    }
+
+    public function hitungDanaTerkumpul(): int
+    {
+        $langsung = (int) $this->transaksiDonasi()->where('status_pembayaran', 'berhasil')->sum('nominal');
+        $alokasiUmum = (int) $this->alokasiDonasi()->where('otomatis', false)->sum('nominal');
+
+        return $langsung + $alokasiUmum;
+    }
+
     protected function targetDana(): Attribute
     {
         return Attribute::get(fn (): int => $this->harga_satuan * $this->target_jumlah);
@@ -60,7 +73,7 @@ class WishlistDonasi extends Model
 
     protected function danaTerkumpul(): Attribute
     {
-        return Attribute::get(fn (): int => (int) $this->transaksiDonasi()->where('status_pembayaran', 'berhasil')->sum('nominal'));
+        return Attribute::get(fn (): int => $this->hitungDanaTerkumpul());
     }
 
     protected function danaTerpakai(): Attribute

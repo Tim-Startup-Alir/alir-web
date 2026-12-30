@@ -31,6 +31,21 @@ class TransaksiDonasi extends Model
         return $this->belongsTo(WishlistDonasi::class);
     }
 
+    public function alokasiDonasi(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(AlokasiDonasi::class);
+    }
+
+    public function totalTeralokasi(): int
+    {
+        return (int) $this->alokasiDonasi()->sum('nominal');
+    }
+
+    public function sisaBelumDialokasikan(): int
+    {
+        return max(0, (int) $this->nominal - $this->totalTeralokasi());
+    }
+
     /**
      * Nama yang aman ditampilkan di daftar donatur publik.
      */

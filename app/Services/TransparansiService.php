@@ -61,13 +61,14 @@ class TransparansiService
         $perWishlist = WishlistDonasi::query()
             ->select(['id', 'nama_barang'])
             ->withSum(['transaksiDonasi as masuk_sum' => fn ($q) => $q->where('status_pembayaran', 'berhasil')], 'nominal')
+            ->withSum(['alokasiDonasi as alokasi_sum' => fn ($q) => $q->where('otomatis', false)], 'nominal')
             ->get()
             ->map(function (WishlistDonasi $w): array {
                 $belanja = (int) $w->realisasiPembelian()->sum(DB::raw('jumlah * harga_satuan'));
 
                 return [
                     'nama' => $w->nama_barang,
-                    'masuk' => (int) ($w->masuk_sum ?? 0),
+                    'masuk' => (int) ($w->masuk_sum ?? 0) + (int) ($w->alokasi_sum ?? 0),
                     'belanja' => $belanja,
                 ];
             })
@@ -200,6 +201,7 @@ class TransparansiService
         return WishlistDonasi::query()
             ->with(['komunitasRelawan:id,nama'])
             ->withSum(['transaksiDonasi as dana_terkumpul_sum' => fn ($q) => $q->where('status_pembayaran', 'berhasil')], 'nominal')
+            ->withSum(['alokasiDonasi as alokasi_umum_sum' => fn ($q) => $q->where('otomatis', false)], 'nominal')
             ->latest('id')
             ->get();
     }
@@ -237,7 +239,7 @@ class TransparansiService
             ])
             ->all();
 
-        $danaMasuk = (int) $wishlist->transaksiDonasi()->where('status_pembayaran', 'berhasil')->sum('nominal');
+        $danaMasuk = $wishlist->hitungDanaTerkumpul();
         $danaBelanja = (int) $wishlist->realisasiPembelian->sum(fn (RealisasiPembelian $r) => $r->jumlah * $r->harga_satuan);
 
         $pembelian = $wishlist->realisasiPembelian->map(function (RealisasiPembelian $r) use ($presisi): array {
