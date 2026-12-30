@@ -23,6 +23,7 @@ class BmkgCuacaService
     public function semuaWilayah(): array
     {
         $daftar = Wilayah::aktif()->orderBy('nama_kelurahan')->get();
+        /** @var Collection<int, Wilayah> $daftar */
 
         return [
             'wilayah' => $daftar->map(fn (Wilayah $w) => $this->untukWilayah($w))->values()->all(),
@@ -233,6 +234,7 @@ class BmkgCuacaService
             ->where('sumber', 'bmkg')
             ->orderBy('waktu_data')
             ->get();
+        /** @var Collection<int, Cuaca> $rows */
 
         if ($rows->isEmpty()) {
             return null;

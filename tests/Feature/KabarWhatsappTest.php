@@ -141,6 +141,23 @@ test('daftar kabar menyamarkan nomor dan komunitas serta guest tidak dapat menga
         ->assertOk()->assertSee('0812-****-7890')->assertDontSee('081234567890');
 });
 
+test('antrean kabar memfilter status wilayah dan kode pelacakan bersama', function () {
+    $admin = User::where('email', 'admin@alir.test')->firstOrFail();
+    $tirto = Wilayah::where('nama_kelurahan', 'Tirto')->firstOrFail();
+    $dega = Wilayah::where('nama_kelurahan', 'Degayu')->firstOrFail();
+    $cocok = laporanUntukTesKabar(['kode_pelacakan' => 'ALR-FILTER1', 'wilayah_id' => $tirto->id]);
+    laporanUntukTesKabar(['kode_pelacakan' => 'ALR-FILTER2', 'status' => 'terverifikasi', 'wilayah_id' => $tirto->id]);
+    laporanUntukTesKabar(['kode_pelacakan' => 'ALR-FILTER3', 'wilayah_id' => $dega->id]);
+
+    $this->actingAs($admin)->get(route('admin.kabar-whatsapp.index', [
+        'filter' => 'belum_dikirim',
+        'status' => 'menunggu_verifikasi',
+        'wilayah_id' => $tirto->id,
+        'q' => 'ALR-FILTER1',
+    ]))->assertOk()->assertSee($cocok->kode_pelacakan)
+        ->assertDontSee('ALR-FILTER2')->assertDontSee('ALR-FILTER3');
+});
+
 test('perubahan status mereset tanda kabar agar muncul lagi sebagai belum dikabari', function () {
     $admin = User::where('email', 'admin@alir.test')->firstOrFail();
     $laporan = laporanUntukTesKabar(['status' => 'menunggu_verifikasi', 'sudah_dikabari' => true]);

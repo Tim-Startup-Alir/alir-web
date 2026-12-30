@@ -116,6 +116,10 @@ test('komunitas ekspor hanya penugasannya dan tidak menerima identitas pelapor',
     buatPenugasanEkspor($laporanMilik, $profil, $admin);
     buatPenugasanEkspor($laporanLain, $komunitasLain, $admin);
 
+    $this->actingAs($profil->user)
+        ->get('/komunitas/ekspor-laporan?modul=laporan_banjir&format=pdf&wilayah_id='.$profil->wilayah_id)
+        ->assertOk()->assertHeader('content-type', 'application/pdf');
+
     Excel::fake();
     $this->actingAs($profil->user)->get('/komunitas/ekspor-laporan?modul=laporan_banjir&format=xlsx&komunitas_id='.$komunitasLain->id)
         ->assertOk();

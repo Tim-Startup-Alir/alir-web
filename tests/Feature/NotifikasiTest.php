@@ -107,6 +107,12 @@ test('notifikasi database hanya tampil dan dapat ditandai oleh pemiliknya', func
 
     $this->actingAs($komunitas)->get(route('komunitas.notifikasi.index'))
         ->assertOk()->assertSee('penugasan');
+    $this->patch(route('komunitas.notifikasi.baca', $milikKomunitas->id))->assertRedirect();
+    expect($komunitas->notifications()->whereKey($milikKomunitas->id)->first()->read_at)->not->toBeNull();
+
+    $komunitas->notify(new PenugasanRelawanNotification(tugasUntukTesNotifikasi()));
+    $this->post(route('komunitas.notifikasi.baca-semua'))->assertRedirect();
+    expect($komunitas->unreadNotifications()->count())->toBe(0);
 });
 
 test('filter notifikasi belum dibaca, tandai semua, dan paginasi bekerja', function () {
