@@ -13,8 +13,8 @@
             <input type="search" name="q" value="{{ $search }}" placeholder="Cari laporan, relawan, donasi…" aria-label="Cari laporan" dusk="verif-search-input">
         </form>
         <div class="row wrapx" style="gap:8px;margin-left:auto">
-            <button type="button" class="btn btn-ghost btn-sm" title="Segera hadir"><i data-lucide="file-text"></i>Ekspor PDF</button>
-            <button type="button" class="btn btn-ghost btn-sm" title="Segera hadir"><i data-lucide="table"></i>Ekspor Excel</button>
+            <a class="btn btn-ghost btn-sm" dusk="export-pdf" href="{{ route('admin.ekspor.laporan', ['modul' => 'laporan_banjir', 'format' => 'pdf', 'status' => $tab, 'q' => $search]) }}"><i data-lucide="file-text"></i>Ekspor PDF</a>
+            <a class="btn btn-ghost btn-sm" dusk="export-excel" href="{{ route('admin.ekspor.laporan', ['modul' => 'laporan_banjir', 'format' => 'xlsx', 'status' => $tab, 'q' => $search]) }}"><i data-lucide="table"></i>Ekspor Excel</a>
         </div>
     </div>
 

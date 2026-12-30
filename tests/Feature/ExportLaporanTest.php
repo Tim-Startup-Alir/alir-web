@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\StatusLaporan;
+use App\Exports\AlirReportExport;
 use App\Models\AuditLog;
 use App\Models\KomunitasRelawan;
 use App\Models\LaporanBanjir;
@@ -16,6 +17,7 @@ use Database\Seeders\WilayahSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\RateLimiter;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 
 uses(RefreshDatabase::class);
 
@@ -141,6 +143,33 @@ test('pdf valid, batas baris menolak pdf, data kosong gagal tanpa audit', functi
     $this->from('/admin')->get('/admin/ekspor-laporan?modul=penugasan&format=xlsx')
         ->assertRedirect('/admin')->assertSessionHas('error', 'Tidak ada data untuk filter yang dipilih.');
     expect(AuditLog::where('aksi', 'laporan.ekspor')->count())->toBe(1);
+});
+
+test('xlsx laporan memakai tabel berformat dengan filter dan header beku', function () {
+    $admin = User::where('role', User::ROLE_ADMIN)->firstOrFail();
+    buatLaporanEkspor();
+    $service = app(ExportLaporanService::class);
+    $bytes = Excel::raw(new AlirReportExport(
+        $service->lembarExcel('laporan_banjir', [], $admin),
+        $service->labelModul('laporan_banjir'),
+        [],
+        $admin->name,
+        now()->format('d-m-Y H:i'),
+    ), Maatwebsite\Excel\Excel::XLSX);
+    $path = tempnam(sys_get_temp_dir(), 'alir-xlsx-');
+    file_put_contents($path, $bytes);
+
+    try {
+        $sheet = IOFactory::load($path)->getActiveSheet();
+        $tables = $sheet->getTableCollection()->getArrayCopy();
+
+        expect($tables)->toHaveCount(1)
+            ->and($tables[0]->getRange())->toMatch('/^A5:[A-Z]+6$/')
+            ->and($sheet->getFreezePane())->toBe('A6')
+            ->and($sheet->getStyle('A5')->getFill()->getStartColor()->getRGB())->toBe('0F766E');
+    } finally {
+        @unlink($path);
+    }
 });
 
 test('validasi modul format status dan urutan tanggal menolak input tidak sah', function () {

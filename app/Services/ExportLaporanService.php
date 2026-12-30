@@ -10,12 +10,14 @@ use App\Models\Penugasan;
 use App\Models\User;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 class ExportLaporanService
 {
-    /** @return Builder<LaporanBanjir|Penugasan|DistribusiBantuan> */
+    /** @return Builder<Model> */
     public function query(string $modul, array $filter, User $user): Builder
     {
         $query = match ($modul) {
@@ -61,7 +63,16 @@ class ExportLaporanService
             ->when($filter['date_to'] ?? null, fn (Builder $q, $tanggal) => $q->whereDate($kolomTanggal, '<=', $tanggal));
 
         if ($modul === 'laporan_banjir') {
-            $query->when($filter['status'] ?? null, fn (Builder $q, $status) => $q->where('status', $status))
+            $search = trim((string) ($filter['q'] ?? ''));
+            $query->when($search !== '', function (Builder $q) use ($search) {
+                $q->where(function (Builder $match) use ($search) {
+                    $match->where('kode_pelacakan', 'like', "%{$search}%")
+                        ->orWhere('alamat_singkat', 'like', "%{$search}%")
+                        ->orWhere('nama_pelapor', 'like', "%{$search}%")
+                        ->orWhereHas('wilayah', fn (Builder $wilayah) => $wilayah->where('nama_kelurahan', 'like', "%{$search}%"));
+                });
+            })
+                ->when($filter['status'] ?? null, fn (Builder $q, $status) => $q->where('status', $status))
                 ->when($filter['severity'] ?? null, fn (Builder $q, $severity) => $q->where('severity', $severity));
         } elseif ($modul === 'penugasan') {
             $query->when($filter['status'] ?? null, fn (Builder $q, $status) => $q->where('stage', $status));
@@ -160,7 +171,13 @@ class ExportLaporanService
      */
     private function barisLaporan(Builder $query, User $user): array
     {
-        return $query->orderBy('created_at')->get()->map(fn (LaporanBanjir $laporan) => $this->formatLaporan($laporan, $user))->all();
+        $baris = [];
+        foreach ($query->orderBy('created_at')->get() as $laporan) {
+            /** @var LaporanBanjir $laporan */
+            $baris[] = $this->formatLaporan($laporan, $user);
+        }
+
+        return $baris;
     }
 
     private function formatLaporan(LaporanBanjir $laporan, User $user): array
@@ -191,7 +208,13 @@ class ExportLaporanService
      */
     private function barisPenugasan(Builder $query): array
     {
-        return $query->orderBy('created_at')->get()->map(fn (Penugasan $penugasan) => $this->formatPenugasan($penugasan))->all();
+        $baris = [];
+        foreach ($query->orderBy('created_at')->get() as $penugasan) {
+            /** @var Penugasan $penugasan */
+            $baris[] = $this->formatPenugasan($penugasan);
+        }
+
+        return $baris;
     }
 
     private function formatPenugasan(Penugasan $penugasan): array
@@ -269,14 +292,22 @@ class ExportLaporanService
     /** @return array<int, array<string, mixed>> */
     private function barisDistribusi(array $filter, User $user): array
     {
-        return $this->query('logistik', $filter, $user)->orderBy('tanggal')->get()
-            ->map(fn (DistribusiBantuan $distribusi) => $this->formatDistribusi($distribusi))->all();
+        $baris = [];
+        foreach ($this->query('logistik', $filter, $user)->orderBy('tanggal')->get() as $distribusi) {
+            /** @var DistribusiBantuan $distribusi */
+            $baris[] = $this->formatDistribusi($distribusi);
+        }
+
+        return $baris;
     }
 
     private function formatDistribusi(DistribusiBantuan $distribusi): array
     {
+        /** @var Carbon|null $tanggal */
+        $tanggal = $distribusi->tanggal;
+
         return [
-            'Tanggal' => $distribusi->tanggal?->format('d-m-Y'),
+            'Tanggal' => $tanggal?->format('d-m-Y'),
             'Komunitas' => $distribusi->komunitasRelawan?->nama,
             'Item' => $distribusi->item,
             'Jumlah' => $distribusi->jumlah,
@@ -299,7 +330,7 @@ class ExportLaporanService
     {
         $label = [
             'wilayah_id' => 'Wilayah', 'komunitas_id' => 'Komunitas', 'status' => 'Status',
-            'severity' => 'Keparahan', 'date_from' => 'Dari tanggal', 'date_to' => 'Sampai tanggal',
+            'severity' => 'Keparahan', 'q' => 'Pencarian', 'date_from' => 'Dari tanggal', 'date_to' => 'Sampai tanggal',
         ];
 
         return collect($label)->filter(fn ($judul, $kunci) => filled($filter[$kunci] ?? null))
