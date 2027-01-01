@@ -2,6 +2,7 @@
 
 use App\Models\Inventaris;
 use App\Models\KomunitasRelawan;
+use App\Models\MutasiStok;
 use App\Models\User;
 use Database\Seeders\KomunitasDefaultSeeder;
 use Database\Seeders\UserSeeder;
@@ -176,10 +177,15 @@ test('stock receipt increases stock and repeated form submission is idempotent',
     $this->post(route('komunitas.inventaris.mutasi.store', [$item, 'masuk']), $data)->assertRedirect();
     $this->post(route('komunitas.inventaris.mutasi.store', [$item, 'masuk']), $data)->assertRedirect();
 
-    expect($item->fresh()->stok)->toBe(7)
+    expect($item->fresh()->stok)->toBe(0)
         ->and($item->mutasiStok()->count())->toBe(1)
         ->and($item->mutasiStok()->first()->keterangan)->toBe('Bantuan warga')
-        ->and($item->mutasiStok()->first()->tanggal->toDateString())->toBe('2026-12-19');
+        ->and($item->mutasiStok()->first()->tanggal->toDateString())->toBe('2026-12-19')
+        ->and($item->mutasiStok()->first()->status_konfirmasi)->toBe('menunggu');
+
+    $admin = User::where('email', 'admin@alir.test')->firstOrFail();
+    $item->mutasiStok()->first()->konfirmasi($admin);
+    expect($item->fresh()->stok)->toBe(7);
 
     $this->get(route('komunitas.inventaris.show', $item))
         ->assertOk()
@@ -229,17 +235,20 @@ test('detail keeps units containing quantities separate from stock and movement 
 
 test('stock issue decreases stock and rejects amounts beyond available stock', function () {
     $item = $this->komunitas->inventaris()->create(dataInventaris());
+    $admin = User::where('email', 'admin@alir.test')->firstOrFail();
     $this->post(route('komunitas.inventaris.mutasi.store', [$item, 'masuk']), catatMutasi(4))
         ->assertRedirect();
+    $item->mutasiStok()->where('jenis', 'masuk')->firstOrFail()->konfirmasi($admin);
 
     $mutasiKeluar = catatMutasi(3, 'Posko warga');
     $this->post(route('komunitas.inventaris.mutasi.store', [$item, 'keluar']), $mutasiKeluar)
         ->assertRedirect();
     $this->post(route('komunitas.inventaris.mutasi.store', [$item, 'keluar']), $mutasiKeluar)
         ->assertRedirect();
+    $item->mutasiStok()->where('jenis', 'keluar')->firstOrFail()->konfirmasi($admin);
 
     expect($item->fresh()->stok)->toBe(1)
-        ->and($item->mutasiStok()->where('jenis', 'keluar')->sum('jumlah'))->toBe(3)
+        ->and($item->mutasiStok()->where('jenis', 'keluar')->where('status_konfirmasi', 'dikonfirmasi')->sum('jumlah'))->toBe(3)
         ->and($item->mutasiStok()->where('jenis', 'keluar')->count())->toBe(1);
 
     $this->post(route('komunitas.inventaris.mutasi.store', [$item, 'keluar']), catatMutasi(2))
@@ -253,15 +262,241 @@ test('stock issue decreases stock and rejects amounts beyond available stock', f
 
 test('stock indicator follows exact minimum and zero-stock thresholds', function () {
     $item = $this->komunitas->inventaris()->create(dataInventaris(['stok_minimum' => 5]));
+    $admin = User::where('email', 'admin@alir.test')->firstOrFail();
     $this->post(route('komunitas.inventaris.mutasi.store', [$item, 'masuk']), catatMutasi(6))
         ->assertRedirect();
+    $item->mutasiStok()->where('jenis', 'masuk')->firstOrFail()->konfirmasi($admin);
     expect($item->fresh()->level_stok)->toBe('aman');
 
     $this->post(route('komunitas.inventaris.mutasi.store', [$item, 'keluar']), catatMutasi(1))
         ->assertRedirect();
+    $item->mutasiStok()->where('jenis', 'keluar')->latest('id')->firstOrFail()->konfirmasi($admin);
     expect($item->fresh()->level_stok)->toBe('menipis');
 
     $this->post(route('komunitas.inventaris.mutasi.store', [$item, 'keluar']), catatMutasi(5))
         ->assertRedirect();
+    $item->mutasiStok()->where('jenis', 'keluar')->latest('id')->firstOrFail()->konfirmasi($admin);
     expect($item->fresh()->level_stok)->toBe('kritis');
+});
+
+test('admin can monitor all community inventories and filter by community and status', function () {
+    $admin = User::where('email', 'admin@alir.test')->firstOrFail();
+    $pemilikLain = KomunitasRelawan::where('id', '!=', $this->komunitas->id)->firstOrFail();
+
+    $aman = $this->komunitas->inventaris()->create(dataInventaris([
+        'nama_barang' => 'Selimut cadangan',
+        'stok_minimum' => 2,
+    ]));
+    $aman->mutasiStok()->create([
+        'jenis' => 'masuk',
+        'jumlah' => 8,
+        'keterangan' => 'Bantuan awal',
+        'tanggal' => now(),
+    ]);
+
+    $kritis = $pemilikLain->inventaris()->create(dataInventaris([
+        'nama_barang' => 'Obat kritis',
+        'kategori' => 'kesehatan',
+        'stok_minimum' => 5,
+    ]));
+
+    $this->actingAs($admin)
+        ->get(route('admin.inventaris.index'))
+        ->assertOk()
+        ->assertSee('Pemantauan Inventaris')
+        ->assertSee('Selimut cadangan')
+        ->assertSee('Obat kritis')
+        ->assertSee($this->komunitas->nama)
+        ->assertSee($pemilikLain->nama);
+
+    $this->get(route('admin.inventaris.index', [
+        'komunitas' => $pemilikLain->id,
+        'status' => 'kritis',
+    ]))
+        ->assertOk()
+        ->assertSee('Obat kritis')
+        ->assertDontSee('Selimut cadangan');
+
+    $this->get(route('admin.inventaris.show', $kritis))
+        ->assertOk()
+        ->assertSee('Obat kritis')
+        ->assertSee('Riwayat mutasi')
+        ->assertSee('read-only')
+        ->assertDontSee('Stok Masuk')
+        ->assertDontSee('Ubah Item')
+        ->assertDontSee('Hapus');
+});
+
+test('admin inventory monitoring reflects community stock movements', function () {
+    $admin = User::where('email', 'admin@alir.test')->firstOrFail();
+    $item = $this->komunitas->inventaris()->create(dataInventaris([
+        'nama_barang' => 'Air mineral',
+        'satuan' => 'dus',
+        'stok_minimum' => 3,
+    ]));
+
+    $item->mutasiStok()->create([
+        'jenis' => 'masuk',
+        'jumlah' => 5,
+        'keterangan' => 'Bantuan warga',
+        'tanggal' => now(),
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.inventaris.show', $item))
+        ->assertOk()
+        ->assertSee('5 dus')
+        ->assertSee('Bantuan warga');
+
+    $item->mutasiStok()->create([
+        'jenis' => 'keluar',
+        'jumlah' => 4,
+        'keterangan' => 'Distribusi posko',
+        'tanggal' => now(),
+    ]);
+
+    $this->get(route('admin.inventaris.show', $item))
+        ->assertOk()
+        ->assertSee('1 dus')
+        ->assertSee('Distribusi posko')
+        ->assertSee('Kritis');
+});
+
+test('manual stock movements require admin confirmation and rejection does not change stock', function () {
+    $admin = User::where('email', 'admin@alir.test')->firstOrFail();
+    $item = $this->komunitas->inventaris()->create(dataInventaris([
+        'nama_barang' => 'Masker medis',
+        'satuan' => 'paket',
+        'stok_minimum' => 2,
+    ]));
+
+    $this->post(route('komunitas.inventaris.mutasi.store', [$item, 'masuk']), catatMutasi(5, 'Donor PMI'))
+        ->assertRedirect();
+    $mutasiMasuk = $item->mutasiStok()->where('jenis', 'masuk')->firstOrFail();
+
+    expect($mutasiMasuk->status_konfirmasi)->toBe('menunggu')
+        ->and($item->fresh()->stok)->toBe(0);
+
+    $this->actingAs($admin)
+        ->get(route('admin.verifikasi-mutasi.index'))
+        ->assertOk()
+        ->assertSee('Masker medis')
+        ->assertSee('Menunggu');
+    $this->get(route('admin.verifikasi-mutasi.show', $mutasiMasuk))
+        ->assertOk()
+        ->assertSee('Donor PMI')
+        ->assertSee('Konfirmasi Mutasi');
+
+    $this->post(route('admin.verifikasi-mutasi.konfirmasi', $mutasiMasuk))
+        ->assertRedirect();
+    expect($item->fresh()->stok)->toBe(5)
+        ->and($mutasiMasuk->fresh()->status_konfirmasi)->toBe('dikonfirmasi')
+        ->and($mutasiMasuk->fresh()->dikonfirmasi_oleh)->toBe($admin->id);
+
+    $this->actingAs($this->user);
+    $this->post(route('komunitas.inventaris.mutasi.store', [$item, 'keluar']), catatMutasi(2, 'Posko RW 5'))
+        ->assertRedirect();
+    $mutasiKeluar = $item->mutasiStok()->where('jenis', 'keluar')->firstOrFail();
+    expect($item->fresh()->stok)->toBe(5)
+        ->and($mutasiKeluar->status_konfirmasi)->toBe('menunggu');
+
+    $this->actingAs($admin);
+    $this->post(route('admin.verifikasi-mutasi.tolak', $mutasiKeluar), [
+        'alasan_penolakan' => 'Jumlah bantuan belum tersedia di gudang.',
+    ])->assertRedirect();
+
+    expect($item->fresh()->stok)->toBe(5)
+        ->and($mutasiKeluar->fresh()->status_konfirmasi)->toBe('ditolak')
+        ->and($mutasiKeluar->fresh()->alasan_penolakan)->toBe('Jumlah bantuan belum tersedia di gudang.');
+
+    $this->actingAs($this->user)
+        ->get(route('komunitas.inventaris.show', $item))
+        ->assertOk()
+        ->assertSee('Ditolak')
+        ->assertSee('Jumlah bantuan belum tersedia di gudang.');
+});
+
+test('inventory monitoring exposes integrated navigation tabs and mutation history', function () {
+    $admin = User::where('email', 'admin@alir.test')->firstOrFail();
+    $item = $this->komunitas->inventaris()->create(dataInventaris(['nama_barang' => 'Navigasi inventaris']));
+    $mutasi = $item->mutasiStok()->create([
+        'jenis' => 'masuk',
+        'jumlah' => 4,
+        'keterangan' => 'Bantuan navigasi',
+        'tanggal' => now(),
+        'status_konfirmasi' => 'menunggu',
+    ]);
+
+    $this->actingAs($admin)
+        ->get(route('admin.inventaris.index'))
+        ->assertOk()
+        ->assertSee('Daftar Inventaris')
+        ->assertSee('Verifikasi Mutasi')
+        ->assertSee('Riwayat Mutasi')
+        ->assertSee('Jenis barang terdaftar')
+        ->assertSee('Barang dengan stok yang perlu diperhatikan')
+        ->assertSee('Barang yang membutuhkan tindak lanjut')
+        ->assertDontSee('Ringkasan Inventaris')
+        ->assertDontSee('Total stok menurut satuan')
+        ->assertSee('Navigasi inventaris');
+    $this->get(route('admin.verifikasi-mutasi.index'))
+        ->assertOk()
+        ->assertSee('Bantuan navigasi');
+    $this->get(route('admin.verifikasi-mutasi.riwayat'))
+        ->assertOk();
+    $this->get(route('admin.verifikasi-mutasi.show', $mutasi))
+        ->assertOk()
+        ->assertSee('Pemantauan Inventaris')
+        ->assertSee('Verifikasi Mutasi')
+        ->assertSee('Detail Mutasi')
+        ->assertSee('Bantuan navigasi')
+        ->assertSee('Aksi Verifikasi')
+        ->assertSee('Konfirmasi Mutasi');
+});
+
+test('community cannot confirm mutation and admin cannot submit manual mutation', function () {
+    $admin = User::where('email', 'admin@alir.test')->firstOrFail();
+    $item = $this->komunitas->inventaris()->create(dataInventaris(['nama_barang' => 'Selimut tes']));
+    $this->post(route('komunitas.inventaris.mutasi.store', [$item, 'masuk']), catatMutasi(3))
+        ->assertRedirect();
+    $mutasi = $item->mutasiStok()->firstOrFail();
+
+    $this->actingAs($this->user)
+        ->post(route('admin.verifikasi-mutasi.konfirmasi', $mutasi))
+        ->assertForbidden();
+    expect($mutasi->fresh()->status_konfirmasi)->toBe('menunggu');
+
+    $this->actingAs($admin)
+        ->get(route('komunitas.inventaris.mutasi.form', [$item, 'masuk']))
+        ->assertForbidden();
+});
+
+test('confirmed outgoing mutation cannot be confirmed twice and insufficient stock is rejected', function () {
+    $admin = User::where('email', 'admin@alir.test')->firstOrFail();
+    $item = $this->komunitas->inventaris()->create(dataInventaris(['nama_barang' => 'Paket tes']));
+    $item->mutasiStok()->create([
+        'jenis' => 'masuk',
+        'jumlah' => 2,
+        'keterangan' => 'Stok awal',
+        'tanggal' => now(),
+        'status_konfirmasi' => 'dikonfirmasi',
+    ]);
+
+    $this->post(route('komunitas.inventaris.mutasi.store', [$item, 'keluar']), catatMutasi(2, 'Posko utama'))
+        ->assertRedirect();
+    $mutasi = $item->mutasiStok()->where('jenis', 'keluar')->firstOrFail();
+
+    $this->actingAs($admin)
+        ->post(route('admin.verifikasi-mutasi.konfirmasi', $mutasi))
+        ->assertRedirect();
+    expect($item->fresh()->stok)->toBe(0);
+
+    $this->post(route('admin.verifikasi-mutasi.konfirmasi', $mutasi))
+        ->assertSessionHasErrors('mutasi');
+    expect($item->fresh()->stok)->toBe(0);
+
+    $this->actingAs($this->user);
+    $this->post(route('komunitas.inventaris.mutasi.store', [$item, 'keluar']), catatMutasi(1, 'Posko lain'))
+        ->assertSessionHasErrors('jumlah');
+    expect($item->fresh()->stok)->toBe(0);
 });

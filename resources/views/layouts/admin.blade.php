@@ -58,7 +58,7 @@
 
         {{-- F-02, F-03, F-04 & F-05 Grup Laporan --}}
         @php
-            $laporanGroupActive = request()->routeIs('admin.laporan.*', 'admin.peta-laporan.*', 'admin.penugasan.*', 'admin.permintaan-logistik.*');
+            $laporanGroupActive = request()->routeIs('admin.laporan.*', 'admin.peta-laporan.*', 'admin.penugasan.*', 'admin.permintaan-logistik.*', 'admin.inventaris.*', 'admin.verifikasi-mutasi.*');
             $verifikasiCount = \Illuminate\Support\Facades\Cache::remember('admin.sidebar.verifikasi_count', 30, function () {
                 return \App\Models\LaporanBanjir::where('status', 'menunggu_verifikasi')->count();
             });
@@ -109,6 +109,15 @@
                     <i data-lucide="package-check"></i>Permintaan Logistik
                     @if ($permintaanLogistikCount > 0)
                         <span class="badge badge-yellow" title="{{ $permintaanLogistikCount }} permintaan menunggu tindakan admin" aria-label="{{ $permintaanLogistikCount }} permintaan menunggu tindakan admin" dusk="nav-permintaan-logistik-notification-badge">{{ $formatBadge($permintaanLogistikCount) }}</span>
+                    @endif
+                </a>
+                <a href="{{ route('admin.inventaris.index') }}" class="{{ request()->routeIs('admin.inventaris.*', 'admin.verifikasi-mutasi.*') ? 'on' : '' }}" dusk="nav-pemantauan-inventaris">
+                    <i data-lucide="boxes"></i>Pemantauan Inventaris
+                    @php
+                        $mutasiMenungguCount = \App\Models\MutasiStok::where('status_konfirmasi', 'menunggu')->count();
+                    @endphp
+                    @if ($mutasiMenungguCount > 0)
+                        <span class="badge badge-yellow">{{ $formatBadge($mutasiMenungguCount) }}</span>
                     @endif
                 </a>
             </div></div>

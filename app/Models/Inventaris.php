@@ -66,8 +66,10 @@ class Inventaris extends Model
                 return (int) $this->attributes['jumlah_masuk'] - (int) $this->attributes['jumlah_keluar'];
             }
 
-            $masuk = (int) $this->mutasiStok()->where('jenis', 'masuk')->sum('jumlah');
-            $keluar = (int) $this->mutasiStok()->where('jenis', 'keluar')->sum('jumlah');
+            $masuk = (int) $this->mutasiStok()->where('jenis', 'masuk')
+                ->where('status_konfirmasi', 'dikonfirmasi')->sum('jumlah');
+            $keluar = (int) $this->mutasiStok()->where('jenis', 'keluar')
+                ->where('status_konfirmasi', 'dikonfirmasi')->sum('jumlah');
 
             return $masuk - $keluar;
         });

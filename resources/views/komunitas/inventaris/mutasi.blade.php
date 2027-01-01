@@ -16,6 +16,7 @@
         @if ($satuanPerluDiperbarui)
             <p class="mt-1 text-sm font-semibold text-amber-700">Satuan mengandung angka. Perbarui nama unit melalui edit inventaris agar mutasi memiliki satuan yang jelas.</p>
         @endif
+        <p class="mt-2 text-sm font-semibold text-amber-700">Pencatatan ini belum mengubah stok. Stok akan berubah setelah dikonfirmasi Admin ALIR.</p>
     </header>
     <section class="card flat">
         <form method="POST" action="{{ route('komunitas.inventaris.mutasi.store', [$item, $jenis]) }}" class="space-y-5">

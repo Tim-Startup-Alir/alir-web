@@ -89,6 +89,7 @@
                         <th>Jenis mutasi</th>
                         <th>Jumlah</th>
                         <th>Sumber / tujuan</th>
+                        <th>Status konfirmasi</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -98,6 +99,19 @@
                             <td><span class="tag {{ $catatan->jenis === 'masuk' ? 'teal' : 'navy' }}">{{ ucfirst($catatan->jenis) }}</span></td>
                             <td class="whitespace-nowrap font-bold tabular-nums">{{ number_format($catatan->jumlah, 0, ',', '.') }}@unless ($satuanPerluDiperbarui) {{ $satuan }}@endunless</td>
                             <td class="min-w-48 break-words">{{ $catatan->keterangan }}</td>
+                            <td>
+                                @php
+                                    $statusMutasiBadge = match ($catatan->status_konfirmasi) {
+                                        'dikonfirmasi' => 'teal',
+                                        'ditolak' => 'red',
+                                        default => 'amber',
+                                    };
+                                @endphp
+                                <span class="tag {{ $statusMutasiBadge }}">{{ ucwords(str_replace('_', ' ', $catatan->status_konfirmasi)) }}</span>
+                                @if ($catatan->status_konfirmasi === 'ditolak' && $catatan->alasan_penolakan)
+                                    <div class="mt-1 text-xs text-red-700">{{ $catatan->alasan_penolakan }}</div>
+                                @endif
+                            </td>
                         </tr>
                     @endforeach
                     </tbody>
