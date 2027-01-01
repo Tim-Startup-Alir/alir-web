@@ -7,6 +7,7 @@ use App\Models\Inventaris;
 use App\Models\KomunitasRelawan;
 use App\Models\MutasiStok;
 use App\Models\User;
+use App\Notifications\MutasiStokNotification;
 use App\Services\MutasiStokService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,8 @@ class InventarisController extends Controller
     {
         $komunitas = $this->komunitas($request);
         $agregatStok = static fn ($query, string $jenis) => $query
-            ->where('jenis', $jenis);
+            ->where('jenis', $jenis)
+            ->where('status_konfirmasi', 'dikonfirmasi');
         $semuaInventaris = $komunitas->inventaris()
             ->withSum(['mutasiStok as jumlah_masuk' => fn ($query) => $agregatStok($query, 'masuk')], 'jumlah')
             ->withSum(['mutasiStok as jumlah_keluar' => fn ($query) => $agregatStok($query, 'keluar')], 'jumlah')
@@ -155,7 +157,7 @@ class InventarisController extends Controller
             'jumlah.min' => 'Jumlah mutasi harus lebih dari nol.',
         ]);
 
-        $service->catat(
+        $mutasi = $service->catat(
             $item,
             $komunitas,
             $jenis,
@@ -164,6 +166,14 @@ class InventarisController extends Controller
             $data['tanggal'],
             $data['idempotency_key']
         );
+        if ($mutasi->status_konfirmasi === MutasiStok::STATUS_MENUNGGU) {
+            User::query()->where('role', User::ROLE_ADMIN)->get()
+                ->each(fn (User $admin) => $admin->notify(new MutasiStokNotification(
+                    $mutasi,
+                    'menunggu',
+                    "Mutasi {$jenis} {$item->nama_barang} menunggu konfirmasi Admin ALIR.",
+                )));
+        }
 
         return redirect()
             ->route('komunitas.inventaris.show', $item)

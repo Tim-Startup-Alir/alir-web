@@ -316,7 +316,8 @@ class PermintaanLogistikController extends Controller
                     $data['tujuan'],
                     $data['tanggal'],
                     (string) Str::uuid(),
-                    (int) $item->id
+                    (int) $item->id,
+                    \App\Models\MutasiStok::STATUS_DIKONFIRMASI
                 );
                 $item->distribusiBantuan()->create([
                     'komunitas_relawan_id' => $komunitas->id,
@@ -390,8 +391,8 @@ class PermintaanLogistikController extends Controller
             ->latest('id')
             ->get();
         $inventaris = $komunitas->inventaris()
-            ->withSum(['mutasiStok as jumlah_masuk' => fn ($query) => $query->where('jenis', 'masuk')], 'jumlah')
-            ->withSum(['mutasiStok as jumlah_keluar' => fn ($query) => $query->where('jenis', 'keluar')], 'jumlah')
+            ->withSum(['mutasiStok as jumlah_masuk' => fn ($query) => $query->where('jenis', 'masuk')->where('status_konfirmasi', 'dikonfirmasi')], 'jumlah')
+            ->withSum(['mutasiStok as jumlah_keluar' => fn ($query) => $query->where('jenis', 'keluar')->where('status_konfirmasi', 'dikonfirmasi')], 'jumlah')
             ->orderBy('nama_barang')
             ->get();
 
@@ -421,8 +422,8 @@ class PermintaanLogistikController extends Controller
         $inventaris = Inventaris::query()
             ->where('komunitas_relawan_id', $komunitas->id)
             ->whereIn('id', $itemIds)
-            ->withSum(['mutasiStok as jumlah_masuk' => fn ($query) => $query->where('jenis', 'masuk')], 'jumlah')
-            ->withSum(['mutasiStok as jumlah_keluar' => fn ($query) => $query->where('jenis', 'keluar')], 'jumlah')
+            ->withSum(['mutasiStok as jumlah_masuk' => fn ($query) => $query->where('jenis', 'masuk')->where('status_konfirmasi', 'dikonfirmasi')], 'jumlah')
+            ->withSum(['mutasiStok as jumlah_keluar' => fn ($query) => $query->where('jenis', 'keluar')->where('status_konfirmasi', 'dikonfirmasi')], 'jumlah')
             ->orderBy('id')
             ->when($lock, fn ($query) => $query->lockForUpdate())
             ->get()

@@ -182,6 +182,10 @@ test('admin can search by request code and list UI hides internal identifiers', 
         ->assertOk()
         ->assertSee($submitted->kode_permintaan)
         ->assertSee('class="permintaan-status-badge" data-status="diajukan"', false)
+        ->assertSee('Minimum stok')
+        ->assertSee('Status stok')
+        ->assertSee('Riwayat mutasi relevan')
+        ->assertSee('Bantuan awal')
         ->assertDontSee('#'.$submitted->id);
 });
 

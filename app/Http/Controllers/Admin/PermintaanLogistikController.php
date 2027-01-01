@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\MutasiStok;
 use App\Models\PermintaanLogistik;
 use App\Models\User;
 use App\Notifications\PermintaanLogistikNotification;
@@ -56,11 +57,32 @@ class PermintaanLogistikController extends Controller
     public function show(Request $request, int $permintaan): View
     {
         $item = PermintaanLogistik::query()
-            ->with(['komunitasRelawan.wilayah', 'penugasan.laporanBanjir.wilayah', 'detail.inventaris'])
+            ->with([
+                'komunitasRelawan.wilayah',
+                'penugasan.laporanBanjir.wilayah',
+                'detail.inventaris' => fn ($query) => $query
+                    ->withSum([
+                        'mutasiStok as jumlah_masuk' => fn ($query) => $query->where('jenis', 'masuk')->where('status_konfirmasi', 'dikonfirmasi'),
+                    ], 'jumlah')
+                    ->withSum([
+                        'mutasiStok as jumlah_keluar' => fn ($query) => $query->where('jenis', 'keluar')->where('status_konfirmasi', 'dikonfirmasi'),
+                    ], 'jumlah'),
+            ])
             ->findOrFail($permintaan);
+        $inventarisIds = $item->detail->pluck('inventaris_id')->filter()->unique();
+        $mutasiRelevan = MutasiStok::query()
+            ->whereIn('inventaris_id', $inventarisIds)
+            ->with('inventaris:id,nama_barang,satuan')
+            ->latest('tanggal')
+            ->latest('id')
+            ->limit(10)
+            ->get();
         $this->tandaiNotifikasiDibaca($request, $item);
 
-        return view('admin.permintaan-logistik.show', ['permintaan' => $item]);
+        return view('admin.permintaan-logistik.show', [
+            'permintaan' => $item,
+            'mutasiRelevan' => $mutasiRelevan,
+        ]);
     }
 
     public function approve(Request $request, int $permintaan): RedirectResponse

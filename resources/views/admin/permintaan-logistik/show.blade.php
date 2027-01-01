@@ -40,24 +40,66 @@
         <h3 class="mb-5 text-xl font-extrabold text-slate-800">Barang dan ketersediaan</h3>
         <div class="tbl-wrap">
             <table class="tbl logistics-table min-w-[760px]">
-                <thead><tr><th>Nama barang</th><th>Jumlah diminta</th><th>Satuan</th><th>Stok tersedia</th><th>Jumlah disetujui</th></tr></thead>
+                <thead><tr><th>Nama barang</th><th>Jumlah diminta</th><th>Satuan</th><th>Stok tersedia</th><th>Minimum stok</th><th>Status stok</th><th>Jumlah disetujui</th><th>Aksi</th></tr></thead>
                 <tbody>
                 @foreach ($permintaan->detail as $detail)
                     @php
                         $satuan = $detail->inventaris->satuan_tampilan;
                         $satuanPerluDiperbarui = $detail->inventaris->satuan_perlu_diperbarui;
+                        $statusBadge = match ($detail->inventaris->level_stok) {
+                            'kritis' => 'red',
+                            'menipis' => 'amber',
+                            default => 'teal',
+                        };
                     @endphp
                     <tr>
                         <td>{{ $detail->inventaris->nama_barang }}</td>
                         <td>{{ number_format($detail->jumlah_diminta, 0, ',', '.') }}</td>
                         <td>{{ $satuanPerluDiperbarui ? 'Satuan perlu diperbarui' : $satuan }}</td>
                         <td>{{ number_format($detail->inventaris->stok, 0, ',', '.') }}</td>
+                        <td>{{ number_format($detail->inventaris->stok_minimum, 0, ',', '.') }}</td>
+                        <td><span class="tag {{ $statusBadge }}">{{ ucfirst($detail->inventaris->level_stok) }}</span></td>
                         <td>{{ $detail->jumlah_disetujui === null ? '—' : number_format($detail->jumlah_disetujui, 0, ',', '.') }}</td>
+                        <td><a class="btn btn-ghost btn-sm" href="{{ route('admin.inventaris.show', $detail->inventaris) }}">Detail</a></td>
                     </tr>
                 @endforeach
                 </tbody>
             </table>
         </div>
+    </section>
+
+    <section class="card flat">
+        <h3 class="mb-4 text-xl font-extrabold text-slate-800">Riwayat mutasi relevan</h3>
+        @if ($mutasiRelevan->isEmpty())
+            <div class="empty rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6">Belum ada riwayat mutasi untuk barang dalam permintaan ini.</div>
+        @else
+            <div class="tbl-wrap">
+                <table class="tbl logistics-table min-w-[680px]">
+                    <thead><tr><th>Tanggal</th><th>Barang</th><th>Jenis</th><th>Jumlah</th><th>Sumber / tujuan</th><th>Status</th></tr></thead>
+                    <tbody>
+                    @foreach ($mutasiRelevan as $mutasi)
+                        <tr>
+                            <td class="whitespace-nowrap">{{ $mutasi->tanggal->translatedFormat('d M Y, H:i') }}</td>
+                            <td>{{ $mutasi->inventaris->nama_barang }}</td>
+                            <td><span class="tag {{ $mutasi->jenis === 'masuk' ? 'teal' : 'navy' }}">{{ ucfirst($mutasi->jenis) }}</span></td>
+                            <td class="whitespace-nowrap font-bold">{{ number_format($mutasi->jumlah, 0, ',', '.') }}@unless ($mutasi->inventaris->satuan_perlu_diperbarui) {{ $mutasi->inventaris->satuan_tampilan }}@endunless</td>
+                            <td>{{ $mutasi->keterangan ?: '-' }}</td>
+                            <td>
+                                @php
+                                    $statusMutasiBadge = match ($mutasi->status_konfirmasi) {
+                                        'dikonfirmasi' => 'teal',
+                                        'ditolak' => 'red',
+                                        default => 'amber',
+                                    };
+                                @endphp
+                                <span class="tag {{ $statusMutasiBadge }}">{{ ucwords(str_replace('_', ' ', $mutasi->status_konfirmasi)) }}</span>
+                            </td>
+                        </tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+        @endif
     </section>
 
     @if ($permintaan->status === 'diajukan')

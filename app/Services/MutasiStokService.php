@@ -18,7 +18,8 @@ class MutasiStokService
         string $keterangan,
         string $tanggal,
         string $idempotencyKey,
-        ?int $permintaanLogistikId = null
+        ?int $permintaanLogistikId = null,
+        string $statusKonfirmasi = MutasiStok::STATUS_MENUNGGU
     ): MutasiStok {
         return DB::transaction(function () use (
             $inventaris,
@@ -28,7 +29,8 @@ class MutasiStokService
             $keterangan,
             $tanggal,
             $idempotencyKey,
-            $permintaanLogistikId
+            $permintaanLogistikId,
+            $statusKonfirmasi
         ): MutasiStok {
             $terkunci = Inventaris::query()
                 ->where('komunitas_relawan_id', $komunitas->id)
@@ -55,7 +57,8 @@ class MutasiStokService
                 return $mutasiSebelumnya;
             }
 
-            if ($jenis === 'keluar' && $jumlah > $terkunci->stok) {
+            if ($jenis === 'keluar'
+                && $jumlah > $terkunci->stok) {
                 $satuan = $terkunci->satuan_perlu_diperbarui
                     ? ''
                     : ' '.$terkunci->satuan_tampilan;
@@ -72,6 +75,7 @@ class MutasiStokService
                 'tanggal' => $tanggal,
                 'idempotency_key' => $idempotencyKey,
                 'permintaan_logistik_id' => $permintaanLogistikId,
+                'status_konfirmasi' => $statusKonfirmasi,
             ]);
         });
     }

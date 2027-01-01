@@ -10,6 +10,8 @@ use App\Http\Controllers\Admin\KabarWhatsappController;
 use App\Http\Controllers\Admin\KomunitasController as AdminKomunitasController;
 use App\Http\Controllers\Admin\KonfirmasiLapanganController as AdminKonfirmasiLapanganController;
 use App\Http\Controllers\Admin\KontenEdukasiController as AdminKontenEdukasiController;
+use App\Http\Controllers\Admin\InventarisController as AdminInventarisController;
+use App\Http\Controllers\Admin\VerifikasiMutasiController as AdminVerifikasiMutasiController;
 use App\Http\Controllers\Admin\PenugasanRelawanController as AdminPenugasanRelawanController;
 use App\Http\Controllers\Admin\PermintaanLogistikController as AdminPermintaanLogistikController;
 use App\Http\Controllers\Admin\PetaLaporanController;
@@ -195,6 +197,20 @@ Route::prefix('admin')
         Route::post('penugasan/{penugasan}/alihkan', [AdminPenugasanRelawanController::class, 'alihkan'])->name('penugasan.alihkan');
 
         // F-06 PBI-018: peninjauan dan keputusan permintaan logistik
+        Route::get('pemantauan-inventaris', [AdminInventarisController::class, 'index'])
+            ->name('inventaris.index');
+        Route::get('pemantauan-inventaris/{inventaris}', [AdminInventarisController::class, 'show'])
+            ->whereNumber('inventaris')->name('inventaris.show');
+        Route::get('verifikasi-mutasi', [AdminVerifikasiMutasiController::class, 'index'])
+            ->name('verifikasi-mutasi.index');
+        Route::get('verifikasi-mutasi/riwayat', [AdminVerifikasiMutasiController::class, 'riwayat'])
+            ->name('verifikasi-mutasi.riwayat');
+        Route::get('verifikasi-mutasi/{mutasi}', [AdminVerifikasiMutasiController::class, 'show'])
+            ->whereNumber('mutasi')->name('verifikasi-mutasi.show');
+        Route::post('verifikasi-mutasi/{mutasi}/konfirmasi', [AdminVerifikasiMutasiController::class, 'konfirmasi'])
+            ->whereNumber('mutasi')->name('verifikasi-mutasi.konfirmasi');
+        Route::post('verifikasi-mutasi/{mutasi}/tolak', [AdminVerifikasiMutasiController::class, 'tolak'])
+            ->whereNumber('mutasi')->name('verifikasi-mutasi.tolak');
         Route::get('permintaan-logistik', [AdminPermintaanLogistikController::class, 'index'])->name('permintaan-logistik.index');
         Route::get('permintaan-logistik/{permintaan}', [AdminPermintaanLogistikController::class, 'show'])
             ->whereNumber('permintaan')->name('permintaan-logistik.show');
